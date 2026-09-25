@@ -126,3 +126,85 @@ export function analyzeContent(text, year = null) {
 }
 
 /** Inventory every root-level .md file. */
+export async function buildInventory(root = DEFAULT_ROOT) {
+  const entries = (await readdir(root, { withFileTypes: true }))
+    .filter((e) => e.isFile() && extname(e.name).toLowerCase() === '.md')
+    .sort((a, b) => a.name.localeCompare(b.name, 'zh-Hans-CN'));
+
+  const files = [];
+  for (const entry of entries) {
+    const path = join(root, entry.name);
+    const bytes = await readFile(path);
+    const text = bytes.toString('utf8');
+    const parsed = parseFilename(entry.name);
+    const encodingIssues = detectEncodingIssues(bytes, text);
+    const content = analyzeContent(text, parsed.year);
+    files.push({
+      ...parsed,
+      bytes: bytes.length,
+      lines: text.split(/\r?\n/).length,
+      encodingIssues,
+      ...content,
+    });
+  }
+  return { root, files, summary: summarize(files) };
+}
+
+/** Aggregate counts, duplicate groups, and health metrics. */
+export function summarize(files) {
+  const countBy = (keyFn) => {
+    const map = new Map();
+    for (const f of files) {
+      const key = keyFn(f) ?? '(none)';
+      map.set(key, (map.get(key) || 0) + 1);
+    }
+    return Object.fromEntries([...map].sort((a, b) => a[0].localeCompare(b[0], 'zh-Hans-CN')));
+  };
+  const groupBy = (keyFn) => {
+    const map = new Map();
+    for (const f of files) {
+      const key = keyFn(f);
+      if (key == null) continue;
+      if (!map.has(key)) map.set(key, []);
+      map.get(key).push(f.filename);
+    }
+    return Object.fromEntries(
+      [...map].filter(([, names]) => names.length > 1)
+        .sort((a, b) => b[1].length - a[1].length || a[0].localeCompare(b[0], 'zh-Hans-CN')),
+    );
+  };
+  const issueCounts = {};
+  const metadataCounts = {};
+  for (const f of files) {
+    for (const i of f.encodingIssues) {
+      const key = i.startsWith('crlf:') ? 'crlf' : i;
+      issueCounts[key] = (issueCounts[key] || 0) + 1;
+    }
+    for (const m of f.missingMetadata) {
+      metadataCounts[m] = (metadataCounts[m] || 0) + 1;
+    }
+  }
+  return {
+    totalFiles: files.length,
+    totalBytes: files.reduce((sum, f) => sum + f.bytes, 0),
+    categories: countBy((f) => f.category),
+    years: countBy((f) => f.year),
+    sources: countBy((f) => f.source),
+    duplicateTitles: groupBy((f) => f.title),
+    duplicateBodies: groupBy((f) => f.bodySignature),
+    duplicateChecksums: groupBy((f) => f.checksum),
+    duplicateHeadings: groupBy((f) => f.heading),
+    duplicateLinkSets: groupBy((f) => f.uniqueLinks.join('|')),
+    encodingIssues: issueCounts,
+    missingMetadata: metadataCounts,
+    filesWithEncodingIssues: files.filter((f) => f.encodingIssues.length > 0).length,
+    filesMissingMetadata: files.filter((f) => f.missingMetadata.length > 0).length,
+    uniqueLinkCount: new Set(files.flatMap((f) => f.uniqueLinks)).size,
+    healthScore: files.length === 0 ? 0 : Math.round(
+      100 * (1 - (
+        files.filter((f) => f.encodingIssues.length > 0).length +
+        files.filter((f) => f.missingMetadata.length > 0).length
+      ) / (2 * files.length)),
+    ),
+  };
+}

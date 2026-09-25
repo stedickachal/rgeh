@@ -276,3 +276,52 @@ export function renderMarkdown(inv) {
     ...Object.entries(s.sources).map(([k, v]) => `| ${escapeCell(k)} | ${v} |`), '');
   return lines.join('\n');
 }
+
+function escapeCell(value) {
+  return String(value).replace(/\|/g, '\\|');
+}
+
+/** CLI entry point. */
+export async function main(argv = process.argv.slice(2)) {
+  let opts;
+  try {
+    opts = parseArgs(argv);
+  } catch (err) {
+    process.stderr.write(`Error: ${err.message}\n`);
+    return 2;
+  }
+  if (opts.help) {
+    process.stdout.write('Usage: node tools/inventory/inventory.mjs [--root <dir>] [--json <file>] [--markdown <file>] [--strict]\n');
+    return 0;
+  }
+  const inv = await buildInventory(opts.root);
+  const report = renderMarkdown(inv);
+  if (opts.markdown) {
+    await mkdir(pathDirname(opts.markdown), { recursive: true });
+    await writeFile(opts.markdown, report, 'utf8');
+  }
+  if (opts.json) {
+    await mkdir(pathDirname(opts.json), { recursive: true });
+    await writeFile(opts.json, `${JSON.stringify(inv, null, 2)}\n`, 'utf8');
+  }
+  if (!opts.markdown && !opts.json) {
+    process.stdout.write(`Corpus health: ${inv.summary.totalFiles} files, ` +
+      `${inv.summary.filesWithEncodingIssues} with encoding issues, ` +
+      `${inv.summary.filesMissingMetadata} missing metadata, ` +
+      `${Object.keys(inv.summary.duplicateTitles).length} duplicate title groups, ` +
+      `${Object.keys(inv.summary.duplicateBodies).length} duplicate body groups.\n`);
+    process.stdout.write(report);
+  }
+  if (opts.strict && (inv.summary.filesWithEncodingIssues > 0 || inv.summary.filesMissingMetadata > 0 || inv.summary.totalFiles === 0)) {
+    process.stderr.write('Strict check failed: corpus health issues detected.\n');
+    return 1;
+  }
+  return 0;
+}
+
+if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+  main().then((code) => process.exitCode = code, (err) => {
+    process.stderr.write(`Error: ${err.stack || err.message}\n`);
+    process.exitCode = 1;
+  });
+}

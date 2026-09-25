@@ -61,3 +61,68 @@ export function parseFilename(filename) {
 }
 
 /** Detect encoding / control-character anomalies in a raw byte buffer. */
+export function detectEncodingIssues(bytes, text) {
+  const issues = [];
+  if (bytes.length >= 3 && bytes[0] === 0xef && bytes[1] === 0xbb && bytes[2] === 0xbf) {
+    issues.push('utf8-bom');
+  }
+  if (text.includes('\uFFFD')) issues.push('replacement-char');
+  if (text.includes('\u0000')) issues.push('nul-byte');
+  // Round-trip check catches invalid UTF-8 byte sequences replaced by the decoder.
+  const strictUtf8 = new TextDecoder('utf-8', { fatal: true });
+  try {
+    strictUtf8.decode(bytes);
+  } catch {
+    issues.push('invalid-utf8');
+  }
+  const crlf = (text.match(/\r\n/g) || []).length;
+  if (crlf > 0) issues.push(`crlf:${crlf}`);
+  // Zero-width / bidi controls used to obfuscate promotional domains.
+  if (/[\u200B-\u200F\u202A-\u202E\u2060\uFEFF]/.test(text)) issues.push('invisible-control-chars');
+  // Combining enclosing marks over ASCII domains (e.g. H̲F̲3̲3̲6̲.̲C̲C̲).
+  if (/[\u20D0-\u20FF\u0330-\u033F]/.test(text)) issues.push('combining-obfuscation');
+  // Mathematical bold / sans-serif alphanumerics used to disguise URLs.
+  if (/[\uD835][\uDC00-\uDFFF]/.test(text)) issues.push('math-alphanumeric-obfuscation');
+  return issues;
+}
+
+/** Extract lightweight metadata and duplicate-detection keys from Markdown text. */
+export function analyzeContent(text, year = null) {
+  const frontMatter = /^---\r?\n[\s\S]*?\r?\n---\r?\n/.test(text);
+  const headingMatch = text.match(/^\s*<h1[^>]*>([\s\S]*?)<\/h1>/im) || text.match(/^#{1,6}\s+(.+)$/m);
+  const heading = headingMatch ? headingMatch[1].replace(/<[^>]+>/g, '').trim() : null;
+  const timestampMatch = text.match(/更新时间[：:]\s*(\d{4})年(\d{2})月(\d{2})日/);
+  const timestamp = timestampMatch
+    ? `${timestampMatch[1]}-${timestampMatch[2]}-${timestampMatch[3]}`
+    : null;
+  const links = [...text.matchAll(/https?:\/\/[^\s)\]"'<>]+/gi)].map((m) => m[0]);
+  const uniqueLinks = [...new Set(links)];
+  const images = (text.match(/!\[[^\]]*\]\([^)]+\)/g) || []).length;
+  const words = text.replace(/\s+/g, '').length;
+
+  // Body signature: strip volatile first line (headline keywords) and timestamp/slogan.
+  const bodyLines = text.split(/\r?\n/).slice(1)
+    .map((line) => line.replace(/更新时间[：:].*$/, '').trim())
+    .filter((line) => line.length > 0);
+  const checksum = createHash('sha256').update(text).digest('hex').slice(0, 16);
+  const bodySignature = createHash('sha256').update(bodyLines.join('\n')).digest('hex').slice(0, 16);
+
+  return {
+    frontMatter,
+    heading,
+    timestamp,
+    uniqueLinks,
+    images,
+    words,
+    bodySignature,
+    checksum,
+    missingMetadata: [
+      !frontMatter ? 'front-matter' : null,
+      !heading ? 'heading' : null,
+      !timestamp ? 'update-timestamp' : null,
+      !year ? 'filename-year' : null,
+    ].filter(Boolean),
+  };
+}
+
+/** Inventory every root-level .md file. */

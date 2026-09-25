@@ -64,3 +64,31 @@ test('detectEncodingIssues catches BOM, CRLF, invalid UTF-8 and obfuscation', ()
   const invalidBytes = new Uint8Array([0xff, 0xfe, 0x41]);
   assert.ok(detectEncodingIssues(invalidBytes, invalidBytes.toString('utf8')).includes('invalid-utf8'));
 });
+
+test('analyzeContent extracts metadata and computes stable signatures', () => {
+  const text = [
+    '---', 'title: sample', '---', '',
+    '# Heading', '',
+    'Body text with https://example.org/a and https://example.org/a',
+    '更新时间：2026年09月06日15时28分20秒',
+  ].join('\n');
+  const a = analyzeContent(text, '2026');
+  const b = analyzeContent(text, '2026');
+  assert.equal(a.frontMatter, true);
+  assert.equal(a.heading, 'Heading');
+  assert.equal(a.timestamp, '2026-09-06');
+  assert.deepEqual(a.uniqueLinks, ['https://example.org/a']);
+  assert.deepEqual(a.missingMetadata, []);
+  assert.equal(a.bodySignature, b.bodySignature);
+  assert.equal(a.checksum, b.checksum);
+
+  const bare = analyzeContent('just text', null);
+  assert.deepEqual(bare.missingMetadata, ['front-matter', 'heading', 'update-timestamp', 'filename-year']);
+});
+
+test('analyzeContent strips timestamp from body signature but not checksum', () => {
+  const one = analyzeContent('headline\nbody\n更新时间：2026年01月01日10时00分00秒', '2026');
+  const two = analyzeContent('headline\nbody\n更新时间：2026年02月02日10时00分00秒', '2026');
+  assert.equal(one.bodySignature, two.bodySignature);
+  assert.notEqual(one.checksum, two.checksum);
+});

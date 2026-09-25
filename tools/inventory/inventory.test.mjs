@@ -92,3 +92,40 @@ test('analyzeContent strips timestamp from body signature but not checksum', () 
   assert.equal(one.bodySignature, two.bodySignature);
   assert.notEqual(one.checksum, two.checksum);
 });
+
+test('summarize groups duplicates and counts health metrics', () => {
+  const inv = summarize([
+    {
+      filename: 'a.md', title: 'dup', category: 'cat', year: '2026', source: 'src',
+      encodingIssues: ['crlf:2', 'utf8-bom'], missingMetadata: ['front-matter'],
+      bodySignature: 'same', checksum: 'c1', heading: 'H', uniqueLinks: ['https://a.test'],
+      bytes: 10,
+    },
+    {
+      filename: 'b.md', title: 'dup', category: 'cat', year: '2026', source: 'src',
+      encodingIssues: ['crlf:1'], missingMetadata: ['front-matter'],
+      bodySignature: 'same', checksum: 'c2', heading: 'H', uniqueLinks: ['https://a.test'],
+      bytes: 20,
+    },
+  ]);
+  assert.equal(inv.totalFiles, 2);
+  assert.equal(inv.totalBytes, 30);
+  assert.deepEqual(inv.duplicateTitles, { dup: ['a.md', 'b.md'] });
+  assert.deepEqual(inv.duplicateBodies, { same: ['a.md', 'b.md'] });
+  assert.equal(inv.encodingIssues.crlf, 2);
+  assert.equal(inv.encodingIssues['utf8-bom'], 1);
+  assert.equal(inv.missingMetadata['front-matter'], 2);
+  assert.equal(inv.healthScore, 0);
+  assert.equal(inv.uniqueLinkCount, 1);
+});
+
+test('renderMarkdown includes all required audit sections', () => {
+  const report = renderMarkdown({
+    root: '.',
+    summary: summarize([]),
+  });
+  for (const section of ['## Health Summary', '## Categories', '## Years', '## Encoding Issues',
+    '## Missing Metadata', '## Duplicate Titles', '## Duplicate Body Signatures', '## Source Suffixes']) {
+    assert.ok(report.includes(section), `missing ${section}`);
+  }
+});

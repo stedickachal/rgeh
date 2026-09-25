@@ -28,3 +28,39 @@ test('parseFilename extracts year, title, category and source', () => {
     source: '创新财经',
   });
 });
+
+test('parseFilename handles space-separated prefixes and multi-hyphen sources', () => {
+  const parsed = parseFilename('2026 抖音官方公告分分快31000本金倍投计划--辽宁财经.md');
+  assert.equal(parsed.year, '2026');
+  assert.equal(parsed.category, '抖音官方公告分分快31000本金倍投计划');
+  assert.equal(parsed.source, '辽宁财经');
+});
+
+test('parseFilename handles missing year and missing source', () => {
+  const noYear = parseFilename('21分钟分享：1000本金倍投计划表图--新会财经.md');
+  assert.equal(noYear.year, null);
+  assert.equal(noYear.category, '21分钟分享');
+  assert.equal(noYear.source, '新会财经');
+  const noSource = parseFilename('plain-note.md');
+  assert.equal(noSource.source, null);
+  assert.equal(noSource.year, null);
+  assert.equal(noSource.title, 'plain-note');
+});
+
+test('detectEncodingIssues catches BOM, CRLF, invalid UTF-8 and obfuscation', () => {
+  const clean = detectEncodingIssues(encoder.encode('hello\nworld'), 'hello\nworld');
+  assert.deepEqual(clean, []);
+
+  const bom = encoder.encode('\uFEFFhello\n');
+  assert.ok(detectEncodingIssues(bom, bom.toString('utf8')).includes('utf8-bom'));
+
+  assert.ok(detectEncodingIssues(encoder.encode('a\r\nb'), 'a\r\nb').includes('crlf:1'));
+  assert.ok(detectEncodingIssues(encoder.encode('\uFFFD'), '\uFFFD').includes('replacement-char'));
+  assert.ok(detectEncodingIssues(encoder.encode('\u0000'), '\u0000').includes('nul-byte'));
+  assert.ok(detectEncodingIssues(encoder.encode('\u200B'), '\u200B').includes('invisible-control-chars'));
+  assert.ok(detectEncodingIssues(encoder.encode('H\u0332F'), 'H\u0332F').includes('combining-obfuscation'));
+  assert.ok(detectEncodingIssues(encoder.encode('\uD835\uDF39'), '\uD835\uDF39').includes('math-alphanumeric-obfuscation'));
+
+  const invalidBytes = new Uint8Array([0xff, 0xfe, 0x41]);
+  assert.ok(detectEncodingIssues(invalidBytes, invalidBytes.toString('utf8')).includes('invalid-utf8'));
+});

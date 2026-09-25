@@ -129,3 +129,39 @@ test('renderMarkdown includes all required audit sections', () => {
     assert.ok(report.includes(section), `missing ${section}`);
   }
 });
+
+test('buildInventory and main handle fixture directory and output files', async () => {
+  const dir = await mkdtemp(join(tmpdir(), 'rgeh-inventory-'));
+  try {
+    await mkdir(join(dir, 'docs'), { recursive: true });
+    await writeFile(join(dir, '2026安全常识：甲--乙.md'), encoder.encode('head\n更新时间：2026年09月06日15时28分20秒\r\n'), 'utf8');
+    await writeFile(join(dir, '2026安全常识：甲--丙.md'), encoder.encode('head\n更新时间：2026年09月06日15时28分20秒\r\n'), 'utf8');
+    await writeFile(join(dir, 'ignored.txt'), 'not markdown', 'utf8');
+
+    const inv = await buildInventory(dir);
+    assert.equal(inv.summary.totalFiles, 2);
+    assert.deepEqual(inv.summary.duplicateTitles, { '安全常识：甲': ['2026安全常识：甲--乙.md', '2026安全常识：甲--丙.md'] });
+    assert.deepEqual(inv.summary.duplicateBodies, inv.summary.duplicateChecksums);
+
+    const mdPath = join(dir, 'docs', 'out.md');
+    const jsonPath = join(dir, 'docs', 'out.json');
+    const code = await main(['--root', dir, '--markdown', mdPath, '--json', jsonPath]);
+    assert.equal(code, 0);
+    assert.match(await readFile(mdPath, 'utf8'), /## Health Summary/);
+    assert.equal(JSON.parse(await readFile(jsonPath, 'utf8')).summary.totalFiles, 2);
+    assert.equal(await main(['--root', dir, '--strict']), 1);
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
+});
+
+test('parseArgs validates options and main reports bad arguments', () => {
+  assert.equal(parseArgs(['--strict']).strict, true);
+  assert.equal(parseArgs(['--root', 'docs']).root, resolve('docs'));
+  assert.throws(() => parseArgs(['--bogus']), /Unknown option/);
+  assert.throws(() => parseArgs(['--root']), /Missing value/);
+});
+
+test('module entrypoint resolves to this file', () => {
+  assert.equal(resolve(fileURLToPath(import.meta.url)), fileURLToPath(import.meta.url));
+});

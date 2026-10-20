@@ -286,3 +286,50 @@ export function verifyMigration(root) {
   }
   return { ok: errors.length === 0, errors, count: index.length };
 }
+
+function parseArgs(argv) {
+  const opts = { root: DEFAULT_ROOT, dryRun: false, check: false, verify: false, help: false };
+  for (let i = 0; i < argv.length; i++) {
+    const arg = argv[i];
+    if (arg === '--dry-run') opts.dryRun = true;
+    else if (arg === '--check') opts.check = true;
+    else if (arg === '--verify') opts.verify = true;
+    else if (arg === '--help' || arg === '-h') opts.help = true;
+    else if (arg === '--root') {
+      const value = argv[++i];
+      if (!value || value.startsWith('--')) throw new Error('Missing value for --root');
+      opts.root = resolve(value);
+    } else throw new Error(`Unknown option: ${arg}`);
+  }
+  return opts;
+}
+
+function main() {
+  const opts = parseArgs(process.argv.slice(2));
+  if (opts.help) {
+    console.log('Usage: node tools/migrate-content/migrate.mjs [--root <dir>] [--dry-run|--check|--verify]');
+    return;
+  }
+  if (!existsSync(opts.root)) throw new Error(`Root directory does not exist: ${opts.root}`);
+  if (opts.verify) {
+    const result = verifyMigration(opts.root);
+    console.log(result.ok
+      ? `Verified ${result.count} migrated article(s): frontmatter, index, and migration map agree.`
+      : `Verification failed (${result.errors.length} error(s)):\n${result.errors.slice(0, 20).join('\n')}`);
+    if (!result.ok) process.exitCode = 1;
+    return;
+  }
+  const result = migrate(opts.root, { dryRun: opts.dryRun || opts.check });
+  const verb = opts.dryRun || opts.check ? 'Would migrate' : 'Migrated';
+  console.log(`${verb} ${result.entries.length} article(s) into ${new Set(result.index.map((x) => x.year)).size} year directory(ies).`);
+  console.log(`content/index.json and content/migration-map.json (${relative(opts.root, join(opts.root, 'content'))}).`);
+}
+
+if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+  try {
+    main();
+  } catch (err) {
+    console.error(`Migration error: ${err.message}`);
+    process.exitCode = 1;
+  }
+}

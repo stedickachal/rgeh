@@ -1,0 +1,47 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://rgeh.local/schemas/content-schema.json",
+  "title": "Content frontmatter schema",
+  "description": "Schema for normalized YAML frontmatter on migrated Markdown articles.",
+  "type": "object",
+  "required": ["title", "year", "category", "source", "status", "risk_level", "canonical_url"],
+  "additionalProperties": false,
+  "properties": {
+    "title": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Human-readable article title derived from the original filename."
+    },
+    "year": {
+      "type": "integer",
+      "minimum": 2000,
+      "maximum": 2100,
+      "description": "Publication year, also used as the content directory key."
+    },
+    "category": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Editorial category parsed from the filename descriptor (e.g. 知识一览, 标准科普榜单)."
+    },
+    "source": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Publisher or outlet parsed from the filename suffix (e.g. 创新财经, 贸易动态)."
+    },
+    "status": {
+      "type": "string",
+      "enum": ["archived", "review", "quarantined"],
+      "description": "Lifecycle status of the article in the content pipeline."
+    },
+    "risk_level": {
+      "type": "string",
+      "enum": ["high", "medium", "low"],
+      "description": "Risk classification based on gambling/promotional signals in the body."
+    },
+    "canonical_url": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Stable repository-relative content path, content/articles/<year>/<slug>.md."
+    }
+  }
+}

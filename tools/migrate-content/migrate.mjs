@@ -128,3 +128,91 @@ export function buildFrontmatter(meta) {
 }
 
 /** Parse a simple flat scalar YAML frontmatter block into an object. */
+export function parseFrontmatter(body) {
+  const match = FRONTMATTER_RE.exec(body);
+  if (!match) return null;
+  const fields = {};
+  for (const line of match[1].split(/\r?\n/)) {
+    const kv = /^([a-z_]+):\s*(.*)$/.exec(line.trim());
+    if (!kv) continue;
+    const raw = kv[2].trim();
+    fields[kv[1]] = raw.startsWith('"')
+      ? raw.slice(1, -1).replace(/\\"/g, '"').replace(/\\\\/g, '\\')
+      : (/^\d+$/.test(raw) ? Number(raw) : raw);
+  }
+  return fields;
+}
+
+/** Validate a frontmatter object against config/content-schema.json constraints. */
+export function validateFrontmatter(meta) {
+  const errors = [];
+  for (const field of REQUIRED_FIELDS) {
+    if (meta[field] === undefined || meta[field] === null || meta[field] === '') {
+      errors.push(`missing ${field}`);
+    }
+  }
+  if (typeof meta.title !== 'string' || meta.title.length < 1) errors.push('invalid title');
+  if (!Number.isInteger(meta.year) || meta.year < 2000 || meta.year > 2100) errors.push('invalid year');
+  if (!VALID_STATUS.has(meta.status)) errors.push(`invalid status: ${meta.status}`);
+  if (!VALID_RISK.has(meta.risk_level)) errors.push(`invalid risk_level: ${meta.risk_level}`);
+  const expectedPath = `content/articles/${meta.year}/`;
+  if (typeof meta.canonical_url !== 'string' || !meta.canonical_url.startsWith(expectedPath)
+      || !meta.canonical_url.endsWith('.md')) {
+    errors.push(`invalid canonical_url: ${meta.canonical_url}`);
+  }
+  return errors;
+}
+
+/** Plan the migration for every root-level .md file without touching the filesystem. */
+export function planMigration(root) {
+  const rootDir = resolve(root);
+  const entries = readdirSync(rootDir, { withFileTypes: true })
+    .filter((e) => e.isFile() && e.name.toLowerCase().endsWith('.md'))
+    .map((e) => e.name)
+    .sort((a, b) => a.localeCompare(b, 'zh-Hans-CN'));
+
+  const usedSlugs = new Set();
+  const index = [];
+  const migrationMap = [];
+  const writes = [];
+
+  for (const filename of entries) {
+    const raw = readFileSync(join(rootDir, filename), 'utf8');
+    const { year, descriptor, source } = parseFilename(filename, raw);
+    const slugBase = slugify(descriptor, source);
+    let slug = slugBase;
+    let counter = 2;
+    while (usedSlugs.has(slug)) slug = `${slugBase}-${counter++}`;
+    usedSlugs.add(slug);
+
+    const canonicalUrl = `content/articles/${year}/${slug}.md`;
+    const body = stripFrontmatter(raw).replace(/^\uFEFF/, '').replace(/^\s+/, '');
+    const meta = {
+      title: descriptor,
+      year,
+      category: classifyCategory(descriptor, source),
+      source,
+      status: 'quarantined',
+      risk_level: classifyRisk(body),
+      canonical_url: canonicalUrl,
+    };
+    const errors = validateFrontmatter(meta);
+    if (errors.length) throw new Error(`${filename}: ${errors.join(', ')}`);
+
+    writes.push({ absPath: join(rootDir, canonicalUrl), content: buildFrontmatter(meta) + body });
+    index.push({ slug, ...meta });
+    migrationMap.push({
+      from: filename,
+      to: canonicalUrl,
+      slug,
+      year,
+      title: meta.title,
+      source: meta.source,
+      category: meta.category,
+      risk_level: meta.risk_level,
+      status: meta.status,
+      canonical_url: canonicalUrl,
+    });
+  }
+  return { index, migrationMap, writes, entries };
+}

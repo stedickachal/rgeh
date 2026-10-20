@@ -70,3 +70,61 @@ export function parseFilename(filename, body = '') {
   }
   return { year, descriptor, source };
 }
+
+/** Normalize a Unicode descriptor into a stable, filesystem-safe ASCII slug. */
+export function slugify(descriptor, source = '') {
+  const asciiPart = (s) => s
+    .toLowerCase()
+    .normalize('NFKD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '');
+  const ascii = asciiPart(descriptor) || 'article';
+  const sourceSlug = asciiPart(source) || 'source';
+  // FNV-1a over code points disambiguates CJK titles with identical ASCII residue.
+  const hash = [...`${descriptor}--${source}`].reduce(
+    (acc, ch) => Math.imul(acc ^ ch.codePointAt(0), 16777619) >>> 0, 2166136261,
+  ).toString(16).padStart(8, '0');
+  return `${ascii}-${sourceSlug}-${hash}`;
+}
+
+/** Map a free-form editorial label into a controlled category bucket. */
+export function classifyCategory(descriptor, source = '') {
+  const text = `${descriptor} ${source}`.toLowerCase();
+  for (const bucket of CATEGORY_BUCKETS) {
+    if (bucket.patterns.some((p) => text.includes(p))) return bucket.name;
+  }
+  return 'general-reference';
+}
+
+/** Assign a risk level from gambling/promotional signals found in the body. */
+export function classifyRisk(body) {
+  const text = stripFrontmatter(body);
+  const score = RISK_SIGNALS.reduce((n, word) => n + (text.includes(word) ? 1 : 0), 0);
+  if (score >= 8) return 'high';
+  if (score >= 4) return 'medium';
+  return 'low';
+}
+
+/** Quote a scalar as a safe YAML double-quoted string. */
+export function quoteYaml(value) {
+  return `"${String(value).replace(/\\/g, '\\\\').replace(/"/g, '\\"')}"`;
+}
+
+/** Render normalized YAML frontmatter. */
+export function buildFrontmatter(meta) {
+  return [
+    '---',
+    `title: ${quoteYaml(meta.title)}`,
+    `year: ${meta.year}`,
+    `category: ${quoteYaml(meta.category)}`,
+    `source: ${quoteYaml(meta.source)}`,
+    `status: ${quoteYaml(meta.status)}`,
+    `risk_level: ${quoteYaml(meta.risk_level)}`,
+    `canonical_url: ${quoteYaml(meta.canonical_url)}`,
+    '---',
+    '',
+  ].join('\n');
+}
+
+/** Parse a simple flat scalar YAML frontmatter block into an object. */

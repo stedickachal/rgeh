@@ -216,3 +216,73 @@ export function planMigration(root) {
   }
   return { index, migrationMap, writes, entries };
 }
+
+/** Remove migrated source files from the root directory after their copies are written. */
+export function removeRootSources(root, entries) {
+  const rootDir = resolve(root);
+  for (const filename of entries) {
+    const from = join(rootDir, filename);
+    if (existsSync(from)) unlinkSync(from);
+  }
+}
+
+/** Execute or preview the migration. */
+export function migrate(root, { dryRun = false, removeSources = true } = {}) {
+  const plan = planMigration(root);
+  if (!dryRun) {
+    const rootDir = resolve(root);
+    for (const { absPath, content } of plan.writes) {
+      mkdirSync(dirname(absPath), { recursive: true });
+      writeFileSync(absPath, content, 'utf8');
+    }
+    writeFileSync(join(rootDir, 'content', 'index.json'), JSON.stringify(plan.index, null, 2) + '\n', 'utf8');
+    writeFileSync(join(rootDir, 'content', 'migration-map.json'), JSON.stringify(plan.migrationMap, null, 2) + '\n', 'utf8');
+    if (removeSources) removeRootSources(rootDir, plan.entries);
+  }
+  return plan;
+}
+
+/** Verify that migrated files, frontmatter, index, and migration map agree. */
+export function verifyMigration(root) {
+  const rootDir = resolve(root);
+  const indexPath = join(rootDir, 'content', 'index.json');
+  const mapPath = join(rootDir, 'content', 'migration-map.json');
+  if (!existsSync(indexPath) || !existsSync(mapPath)) {
+    return { ok: false, errors: ['missing content/index.json or content/migration-map.json'] };
+  }
+  const index = JSON.parse(readFileSync(indexPath, 'utf8'));
+  const map = JSON.parse(readFileSync(mapPath, 'utf8'));
+  const errors = [];
+  if (!Array.isArray(index) || !Array.isArray(map)) return { ok: false, errors: ['index/map must be arrays'] };
+  if (index.length !== map.length) errors.push('index and migration-map length differ');
+
+  const slugs = new Set();
+  for (const entry of index) {
+    const fmErrs = validateFrontmatter(entry);
+    if (fmErrs.length) errors.push(`${entry.slug}: ${fmErrs.join(', ')}`);
+    if (slugs.has(entry.slug)) errors.push(`duplicate slug: ${entry.slug}`);
+    slugs.add(entry.slug);
+    const path = join(rootDir, entry.canonical_url);
+    if (!existsSync(path)) {
+      errors.push(`missing migrated file: ${entry.canonical_url}`);
+      continue;
+    }
+    const fm = parseFrontmatter(readFileSync(path, 'utf8'));
+    if (!fm) errors.push(`missing frontmatter: ${entry.canonical_url}`);
+    else {
+      for (const field of REQUIRED_FIELDS) {
+        if (String(fm[field]) !== String(entry[field])) {
+          errors.push(`${entry.canonical_url}: frontmatter.${field} differs from index`);
+        }
+      }
+      if (fm.canonical_url !== entry.canonical_url) {
+        errors.push(`${entry.canonical_url}: canonical_url mismatch`);
+      }
+    }
+  }
+  for (const record of map) {
+    if (!slugs.has(record.slug)) errors.push(`map slug not in index: ${record.slug}`);
+    if (existsSync(join(rootDir, record.from))) errors.push(`unmigrated root file remains: ${record.from}`);
+  }
+  return { ok: errors.length === 0, errors, count: index.length };
+}

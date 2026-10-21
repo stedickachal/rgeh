@@ -38,3 +38,45 @@ test('parseFilename splits year, descriptor, and source', () => {
     { year: 2026, descriptor: '标准科普榜单快3最新倍投技巧', source: '贸易动态' },
   );
 });
+
+test('parseFilename recovers year from body timestamp for undated filenames', () => {
+  const body = 'fast3 promo\n更新时间：2026年09月06日15时28分20秒';
+  assert.deepEqual(
+    parseFilename('21分钟分享：1000本金倍投计划表图--新会财经.md', body),
+    { year: 2026, descriptor: '21分钟分享：1000本金倍投计划表图', source: '新会财经' },
+  );
+});
+
+test('parseFilename reports clear errors for invalid filenames', () => {
+  assert.throws(() => parseFilename('notes.txt'), /Not a Markdown file/);
+  assert.throws(() => parseFilename('2026没有分隔符.md'), /separator/);
+  assert.throws(() => parseFilename('2026标题--.md'), /empty title or source/);
+  assert.throws(() => parseFilename('无年份标题--来源.md'), /valid publication year/);
+  assert.throws(() => parseFilename('1899标题--来源.md'), /valid publication year/);
+});
+
+test('slugify is stable, ASCII-safe, and distinguishes similar Unicode titles', () => {
+  const a = slugify('知识一览：快3预测推荐', '创新财经');
+  const b = slugify('知识一览：快3预测推荐', '贸易动态');
+  assert.match(a, /^[a-z0-9-]+-[a-z0-9-]+-[0-9a-f]{8}$/);
+  assert.equal(a, slugify('知识一览：快3预测推荐', '创新财经'));
+  assert.notEqual(a, b);
+  assert.equal(slugify('!!!', '???'), 'article-source-00000000'.replace('00000000', slugify('!!!', '???').slice(-8)));
+});
+
+test('classifyCategory maps descriptors into controlled buckets', () => {
+  assert.equal(classifyCategory('导师带赚稳赚技巧', '创新财经'), 'gambling-promotion');
+  assert.equal(classifyCategory('快3预测规律走势分析', '先锋财经'), 'prediction-and-strategy');
+  assert.equal(classifyCategory('抖音处罚通报', '邢台财经'), 'platform-and-regulatory');
+  assert.equal(classifyCategory('年度科普榜单', '质检财经'), 'editorial-feature');
+  assert.equal(classifyCategory('普通文章', '某来源'), 'general-reference');
+});
+
+test('classifyRisk scales with promotional signal density', () => {
+  assert.equal(classifyRisk('这是一篇普通文档。'), 'low');
+  assert.equal(classifyRisk('快3倍投技巧 预测 公式'), 'medium');
+  assert.equal(classifyRisk([
+    '导师带赚，两期必中，稳赚，包赔，回血上岸，存款返利，开户注册',
+    '快3倍投预测计划群赔率彩金平台投注网赌',
+  ].join('\n')), 'high');
+});

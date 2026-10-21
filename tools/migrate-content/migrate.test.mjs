@@ -163,3 +163,41 @@ test('dry-run does not mutate filesystem', () => {
     rmSync(root, { recursive: true, force: true });
   }
 });
+
+test('verifyMigration reports missing files and stale root articles', () => {
+  const root = makeRoot({ '2026安全常识：快3技巧攻略分析--醴陵财经.md': '正文' });
+  try {
+    const result = verifyMigration(root);
+    assert.equal(result.ok, false);
+    assert.ok(result.errors.some((e) => e.includes('missing content/index.json')));
+    migrate(root);
+    assert.equal(verifyMigration(root).ok, true);
+    writeFileSync(join(root, '2026新文件--来源.md'), '正文');
+    writeFileSync(join(root, 'content', 'index.json'), JSON.stringify([{
+      title: 'x', year: 2026, category: 'x', source: 'x', status: 'quarantined',
+      risk_level: 'low', canonical_url: 'content/articles/2026/missing.md', slug: 'missing',
+    }], null, 2));
+    const broken = verifyMigration(root);
+    assert.equal(broken.ok, false);
+    assert.ok(broken.errors.some((e) => e.includes('missing migrated file')));
+    assert.ok(broken.errors.some((e) => e.includes('unmigrated root file remains')));
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test('migrate handles duplicate source/descriptor collisions with unique slugs', () => {
+  const body = '正文 更新时间：2026年09月06日15时28分20秒';
+  const root = makeRoot({
+    '2026标题--来源.md': body,
+    '2027标题--来源.md': body,
+  });
+  try {
+    const result = migrate(root);
+    assert.equal(result.index.length, 2);
+    assert.equal(new Set(result.index.map((x) => x.slug)).size, 2);
+    assert.equal(verifyMigration(root).ok, true);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});

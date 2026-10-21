@@ -80,3 +80,38 @@ test('classifyRisk scales with promotional signal density', () => {
     '快3倍投预测计划群赔率彩金平台投注网赌',
   ].join('\n')), 'high');
 });
+
+test('frontmatter round-trips special characters and validates schema fields', () => {
+  const meta = {
+    title: '含 "引号" 与 \\ 反斜杠',
+    year: 2026,
+    category: 'editorial-feature',
+    source: '创新财经',
+    status: 'quarantined',
+    risk_level: 'high',
+    canonical_url: 'content/articles/2026/example-12345678.md',
+  };
+  const body = buildFrontmatter(meta) + '正文内容';
+  assert.deepEqual(parseFrontmatter(body), meta);
+  assert.equal(stripFrontmatter(body), '正文内容');
+  assert.deepEqual(validateFrontmatter(meta), []);
+  assert.equal(quoteYaml('a"b\\c'), '"a\\"b\\\\c"');
+});
+
+test('validateFrontmatter rejects missing and invalid fields', () => {
+  const errors = validateFrontmatter({
+    title: '', year: 1999, category: '', source: '',
+    status: 'draft', risk_level: 'critical', canonical_url: 'wrong/path.md',
+  });
+  assert.ok(errors.includes('invalid title'));
+  assert.ok(errors.includes('invalid year'));
+  assert.ok(errors.includes('invalid status: draft'));
+  assert.ok(errors.includes('invalid risk_level: critical'));
+  assert.ok(errors.some((e) => e.startsWith('invalid canonical_url')));
+  assert.deepEqual(validateFrontmatter({}), [
+    'missing title', 'missing year', 'missing category', 'missing source',
+    'missing status', 'missing risk_level', 'missing canonical_url',
+    'invalid title', 'invalid year', 'invalid status: undefined',
+    'invalid risk_level: undefined', 'invalid canonical_url: undefined',
+  ]);
+});

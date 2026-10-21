@@ -115,3 +115,51 @@ test('validateFrontmatter rejects missing and invalid fields', () => {
     'invalid risk_level: undefined', 'invalid canonical_url: undefined',
   ]);
 });
+
+test('migrate writes year directories, frontmatter, index, and migration map', () => {
+  const root = makeRoot({
+    '2024知识一览：快3预测推荐--创新财经.md': '导师带赚 必中 稳赚 倍投 包赔 回血 上岸 彩金 赔率 存款 返利',
+    '2026 标准科普榜单快3最新倍投技巧--贸易动态.md': '快3倍投预测 公式',
+    '21分钟分享：1000本金倍投计划表图--新会财经.md': '普通内容 更新时间：2026年09月06日15时28分20秒',
+  });
+  try {
+    const plan = planMigration(root);
+    assert.equal(plan.entries.length, 3);
+    assert.equal(plan.index.filter((x) => x.year === 2026).length, 2);
+    assert.equal(plan.index.filter((x) => x.year === 2024).length, 1);
+    assert.equal(new Set(plan.index.map((x) => x.slug)).size, 3);
+
+    const res = migrate(root);
+    assert.equal(res.index.length, 3);
+    const index = JSON.parse(readFileSync(join(root, 'content', 'index.json'), 'utf8'));
+    const map = JSON.parse(readFileSync(join(root, 'content', 'migration-map.json'), 'utf8'));
+    assert.equal(index.length, 3);
+    assert.equal(map.length, 3);
+    for (const rec of map) {
+      assert.equal(existsSync(join(root, rec.to)), true);
+      assert.equal(existsSync(join(root, rec.from)), false);
+      const fm = parseFrontmatter(readFileSync(join(root, rec.to), 'utf8'));
+      assert.equal(fm.canonical_url, rec.to);
+      assert.equal(fm.year, rec.year);
+      assert.equal(fm.status, 'quarantined');
+      assert.deepEqual(validateFrontmatter(fm), []);
+    }
+    const years = readdirSync(join(root, 'content', 'articles')).sort();
+    assert.deepEqual(years, ['2024', '2026']);
+    assert.equal(verifyMigration(root).ok, true);
+    assert.equal(verifyMigration(root).count, 3);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test('dry-run does not mutate filesystem', () => {
+  const root = makeRoot({ '2026安全常识：快3技巧攻略分析--醴陵财经.md': '正文' });
+  try {
+    migrate(root, { dryRun: true });
+    assert.equal(existsSync(join(root, 'content')), false);
+    assert.equal(existsSync(join(root, '2026安全常识：快3技巧攻略分析--醴陵财经.md')), true);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});

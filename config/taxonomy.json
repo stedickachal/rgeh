@@ -1,0 +1,77 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://rgeh.local/config/taxonomy.json",
+  "title": "Content pipeline taxonomy and extraction rules",
+  "description": "Config-driven filename rules, taxonomy buckets, risk signals, and deterministic output ordering for tools/content-pipeline.",
+  "version": 1,
+  "filename": {
+    "extension": ".md",
+    "source_delimiter": "--",
+    "year_pattern": "^(\\d{4})\\s*",
+    "timestamp_pattern": "更新时间[：:]\\s*(\\d{4})年(\\d{2})月(\\d{2})日",
+    "year_min": 2000,
+    "year_max": 2100,
+    "label_pattern": "^([^：:｜|]{2,24})([：:｜|]|\\s)",
+    "frontmatter_pattern": "^---\\r?\\n([\\s\\S]*?)\\r?\\n---\\r?\\n?",
+    "title_rules": {
+      "strip_year_prefix": true,
+      "collapse_whitespace": true,
+      "label_max_length": 24,
+      "label_delimiters": ["：", ":", "｜", "|"]
+    }
+  },
+  "slug": {
+    "fallback_ascii": "article",
+    "fallback_source": "source",
+    "fnv_offset_basis": 2166136261,
+    "fnv_prime": 16777619,
+    "hash_hex_width": 8
+  },
+  "frontmatter": {
+    "required": ["title", "year", "category", "source", "status", "risk_level", "canonical_url"],
+    "status": ["archived", "review", "quarantined"],
+    "risk_level": ["high", "medium", "low"],
+    "canonical_url_prefix": "content/articles",
+    "default_status": "quarantined",
+    "field_order": ["title", "year", "category", "source", "status", "risk_level", "canonical_url"]
+  },
+  "risk": {
+    "high_threshold": 8,
+    "medium_threshold": 4,
+    "signals": [
+      "必中", "稳赚", "倍投", "导师带赚", "包赔", "回血", "上岸", "彩金",
+      "赔率", "存款", "返利", "开户", "注册", "计划群", "预测", "快3",
+      "投注", "网赌", "平台", "官方", "特码", "送彩金", "技巧", "公式"
+    ]
+  },
+  "taxonomy": {
+    "default_category": "general-reference",
+    "buckets": [
+      {
+        "name": "gambling-promotion",
+        "patterns": ["导师", "稳赚", "必中", "包赔", "回血", "上岸", "倍投", "计划群", "送彩金", "开户", "彩金", "投注", "网赌", "赔率", "下载", "app", "平台"]
+      },
+      {
+        "name": "prediction-and-strategy",
+        "patterns": ["预测", "技巧", "规律", "走势", "公式", "口诀", "方案", "计划", "推荐", "安全", "开奖"]
+      },
+      {
+        "name": "platform-and-regulatory",
+        "patterns": ["处罚", "公告", "通知", "官方", "功能", "说明", "投诉", "举报", "曝光", "通报", "警示", "风控"]
+      },
+      {
+        "name": "editorial-feature",
+        "patterns": ["科普", "知识", "榜单", "百科", "攻略", "专题", "解读", "盘点", "汇总", "观察", "调查", "测评", "专栏", "资讯"]
+      }
+    ]
+  },
+  "output": {
+    "locale": "zh-Hans-CN",
+    "index_filename": "content/index.json",
+    "migration_map_filename": "content/migration-map.json",
+    "report_filename": "content/index.md",
+    "index_sort": ["year", "category", "source", "title", "canonical_url"],
+    "report_sort": ["year", "category", "source", "title", "canonical_url"],
+    "json_indent": 2
+  }
+}

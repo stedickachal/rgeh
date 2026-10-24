@@ -82,3 +82,8 @@ export function loadTaxonomy(configPath = DEFAULT_TAXONOMY_PATH, { cache = true 
   if (cache) taxonomyCache.set(absPath, config);
   return config;
 }
+
+/** Clear the memoized config cache (useful for tests that edit config files). */
+export function clearTaxonomyCache() {
+  taxonomyCache.clear();
+}

@@ -60,3 +60,25 @@ export function validateTaxonomy(config) {
   }
   return config;
 }
+
+/** Load and validate a taxonomy config from disk (memoized by absolute path). */
+export function loadTaxonomy(configPath = DEFAULT_TAXONOMY_PATH, { cache = true } = {}) {
+  const absPath = resolve(configPath);
+  if (cache && taxonomyCache.has(absPath)) return taxonomyCache.get(absPath);
+  let raw;
+  try {
+    raw = readFileSync(absPath, 'utf8');
+  } catch (err) {
+    throw new Error(`Cannot read taxonomy config ${absPath}: ${err.message}`);
+  }
+  let parsed;
+  try {
+    parsed = JSON.parse(raw);
+  } catch (err) {
+    throw new Error(`Invalid JSON in taxonomy config ${absPath}: ${err.message}`);
+  }
+  validateTaxonomy(parsed);
+  const config = Object.freeze({ ...parsed, configPath: absPath });
+  if (cache) taxonomyCache.set(absPath, config);
+  return config;
+}

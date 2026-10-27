@@ -61,3 +61,14 @@ export function parseFilename(filename, body = '', config = loadTaxonomy()) {
     canonical_fields: fmRules.field_order,
   };
 }
+
+/** Derive an editorial label from the descriptor using config-driven title rules. */
+export function extractEditorialLabel(descriptor, config = loadTaxonomy()) {
+  const titleRules = config.filename.title_rules || {};
+  const delimiters = titleRules.label_delimiters || ['：', ':', '｜', '|'];
+  const maxLength = titleRules.label_max_length ?? 24;
+  const escaped = delimiters.map((d) => d.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('');
+  const re = new RegExp(`^([^${escaped}]{2,${maxLength}})([${escaped}]|\\s)`);
+  const match = re.exec(descriptor || '');
+  return match ? match[1].trim() : null;
+}

@@ -72,3 +72,26 @@ export function extractEditorialLabel(descriptor, config = loadTaxonomy()) {
   const match = re.exec(descriptor || '');
   return match ? match[1].trim() : null;
 }
+
+/** Strip leading UTF-8 BOM and any pre-existing YAML frontmatter block. */
+export function stripFrontmatter(body, config = loadTaxonomy()) {
+  const re = compilePattern(config.filename.frontmatter_pattern, 'filename.frontmatter_pattern');
+  return String(body ?? '').replace(/^\uFEFF/, '').replace(re, '').replace(/^\s+/, '');
+}
+
+/** Parse a flat scalar YAML frontmatter block into an object, or null if absent. */
+export function parseFrontmatter(body, config = loadTaxonomy()) {
+  const re = compilePattern(config.filename.frontmatter_pattern, 'filename.frontmatter_pattern');
+  const match = re.exec(String(body ?? ''));
+  if (!match) return null;
+  const fields = {};
+  for (const line of match[1].split(/\r?\n/)) {
+    const kv = /^([a-z_]+):\s*(.*)$/.exec(line.trim());
+    if (!kv) continue;
+    const raw = kv[2].trim();
+    fields[kv[1]] = raw.startsWith('"')
+      ? raw.slice(1, -1).replace(/\\"/g, '"').replace(/\\\\/g, '\\')
+      : (/^\d+$/.test(raw) ? Number(raw) : raw);
+  }
+  return fields;
+}

@@ -68,3 +68,49 @@ export function writeIndex(root, index, migrationMap, config = loadTaxonomy()) {
 }
 
 /** Verify that index, migration map, and migrated frontmatter agree. */
+export function verifyIndex(root, config = loadTaxonomy()) {
+  const rootDir = resolve(root);
+  const indexPath = join(rootDir, config.output.index_filename);
+  const mapPath = join(rootDir, config.output.migration_map_filename);
+  if (!existsSync(indexPath) || !existsSync(mapPath)) {
+    return { ok: false, errors: ['missing content/index.json or content/migration-map.json'] };
+  }
+  let index;
+  let map;
+  try {
+    index = JSON.parse(readFileSync(indexPath, 'utf8'));
+    map = JSON.parse(readFileSync(mapPath, 'utf8'));
+  } catch (err) {
+    return { ok: false, errors: [`invalid index/map JSON: ${err.message}`] };
+  }
+  const errors = [];
+  if (!Array.isArray(index) || !Array.isArray(map)) {
+    return { ok: false, errors: ['index/map must be arrays'] };
+  }
+  if (index.length !== map.length) errors.push('index and migration-map length differ');
+
+  const slugs = new Set();
+  for (const entry of index) {
+    const fmErrs = validateFrontmatter(entry, config);
+    if (fmErrs.length) errors.push(`${entry.slug}: ${fmErrs.join(', ')}`);
+    if (slugs.has(entry.slug)) errors.push(`duplicate slug: ${entry.slug}`);
+    slugs.add(entry.slug);
+    const path = join(rootDir, entry.canonical_url);
+    if (!existsSync(path)) {
+      errors.push(`missing migrated file: ${entry.canonical_url}`);
+      continue;
+    }
+    const fm = parseFrontmatter(readFileSync(path, 'utf8'), config);
+    if (!fm) errors.push(`missing frontmatter: ${entry.canonical_url}`);
+    else {
+      for (const err of compareFrontmatter(fm, entry, config)) {
+        errors.push(`${entry.canonical_url}: ${err}`);
+      }
+    }
+  }
+  for (const record of map) {
+    if (!slugs.has(record.slug)) errors.push(`map slug not in index: ${record.slug}`);
+    if (existsSync(join(rootDir, record.from))) errors.push(`unmigrated root file remains: ${record.from}`);
+  }
+  return { ok: errors.length === 0, errors, count: index.length };
+}

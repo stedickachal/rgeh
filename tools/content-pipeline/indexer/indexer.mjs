@@ -51,3 +51,20 @@ export function buildIndex(entries, config = loadTaxonomy()) {
     })), config),
   };
 }
+
+/** Write content/index.json and content/migration-map.json with stable formatting. */
+export function writeIndex(root, index, migrationMap, config = loadTaxonomy()) {
+  const rootDir = resolve(root);
+  const indent = config.output.json_indent ?? 2;
+  const targets = [
+    [config.output.index_filename, index],
+    [config.output.migration_map_filename, migrationMap],
+  ];
+  for (const [relPath, data] of targets) {
+    const absPath = join(rootDir, relPath);
+    mkdirSync(dirname(absPath), { recursive: true });
+    writeFileSync(absPath, JSON.stringify(data, null, indent) + '\n', 'utf8');
+  }
+}
+
+/** Verify that index, migration map, and migrated frontmatter agree. */

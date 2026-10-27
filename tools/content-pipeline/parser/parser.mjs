@@ -17,3 +17,47 @@ function compilePattern(pattern, label) {
 }
 
 /** Split a root filename into year, descriptor, editorial label, and source. */
+export function parseFilename(filename, body = '', config = loadTaxonomy()) {
+  const { filename: rules, frontmatter: fmRules } = config;
+  if (typeof filename !== 'string' || extname(filename).toLowerCase() !== rules.extension.toLowerCase()) {
+    throw new Error(`Not a Markdown file: ${filename}`);
+  }
+  const stem = basename(filename, extname(filename));
+  const yearRe = compilePattern(rules.year_pattern, 'filename.year_pattern');
+  const tsRe = compilePattern(rules.timestamp_pattern, 'filename.timestamp_pattern');
+  const labelRe = rules.label_pattern ? compilePattern(rules.label_pattern, 'filename.label_pattern') : null;
+
+  const yearMatch = yearRe.exec(stem);
+  let year = yearMatch ? Number(yearMatch[1]) : null;
+  let remainder = yearMatch ? stem.slice(yearMatch[0].length).trim() : stem.trim();
+
+  if (year === null) {
+    const ts = tsRe.exec(body || '');
+    if (ts) year = Number(ts[1]);
+  }
+  if (year === null || !Number.isInteger(year) || year < rules.year_min || year > rules.year_max) {
+    throw new Error(`Cannot determine a valid publication year for: ${filename}`);
+  }
+
+  const sep = rules.source_delimiter;
+  const sepIndex = remainder.indexOf(sep);
+  if (sepIndex === -1) {
+    throw new Error(`Filename is missing the "${sep}<source>" separator: ${filename}`);
+  }
+  const descriptor = remainder.slice(0, sepIndex).trim();
+  const source = remainder.slice(sepIndex + sep.length).trim();
+  if (!descriptor || !source) {
+    throw new Error(`Filename has an empty title or source: ${filename}`);
+  }
+
+  return {
+    filename,
+    stem,
+    year,
+    title: descriptor,
+    descriptor,
+    source,
+    editorial_label: extractEditorialLabel(descriptor, config),
+    canonical_fields: fmRules.field_order,
+  };
+}

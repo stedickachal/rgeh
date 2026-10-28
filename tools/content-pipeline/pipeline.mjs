@@ -45,3 +45,37 @@ import {
   renderIndexMarkdown,
   renderVerificationReport,
 } from './renderer/renderer.mjs';
+
+const __dirname = dirname(fileURLToPath(import.meta.url));
+const DEFAULT_ROOT = resolve(__dirname, '..', '..');
+
+export {
+  loadTaxonomy,
+  DEFAULT_TAXONOMY_PATH,
+  validateTaxonomy,
+  parseFilename,
+  stripFrontmatter,
+  parseFrontmatter,
+  extractTimestamp,
+  slugify,
+  extractEditorialLabel,
+  buildFrontmatter,
+  quoteYaml,
+  validateFrontmatter,
+  assertValidFrontmatter,
+  compareFrontmatter,
+  classifyCategory,
+  classifyRisk,
+  buildCanonicalUrl,
+  createSlugAllocator,
+  resolveMetadata,
+  buildIndex,
+  writeIndex,
+  verifyIndex,
+  sortRecords,
+  compareRecords,
+  escapeCell,
+  summarizeIndex,
+  renderIndexMarkdown,
+  renderVerificationReport,
+};

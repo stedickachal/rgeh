@@ -95,3 +95,28 @@ export function parseFrontmatter(body, config = loadTaxonomy()) {
   }
   return fields;
 }
+
+/** Extract the body update timestamp when present (YYYY-MM-DD), else null. */
+export function extractTimestamp(body, config = loadTaxonomy()) {
+  const re = compilePattern(config.filename.timestamp_pattern, 'filename.timestamp_pattern');
+  const match = re.exec(String(body ?? ''));
+  return match ? `${match[1]}-${match[2]}-${match[3]}` : null;
+}
+
+/** Normalize a Unicode descriptor into a stable, filesystem-safe ASCII slug. */
+export function slugify(descriptor, source = '', config = loadTaxonomy()) {
+  const { slug: rules } = config;
+  const asciiPart = (s) => String(s ?? '')
+    .toLowerCase()
+    .normalize('NFKD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '');
+  const ascii = asciiPart(descriptor) || rules.fallback_ascii;
+  const sourceSlug = asciiPart(source) || rules.fallback_source;
+  const fnv = [...`${descriptor}--${source}`].reduce(
+    (acc, ch) => Math.imul(acc ^ ch.codePointAt(0), rules.fnv_prime) >>> 0,
+    rules.fnv_offset_basis,
+  ).toString(16).padStart(rules.hash_hex_width, '0');
+  return `${ascii}-${sourceSlug}-${fnv}`;
+}

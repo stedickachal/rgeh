@@ -33,3 +33,16 @@ export function buildCanonicalUrl(year, slug, config = loadTaxonomy()) {
 }
 
 /** Allocate collision-free slugs for a sequence of parsed descriptors. */
+export function createSlugAllocator(config = loadTaxonomy()) {
+  const used = new Set();
+  return (descriptor, source) => {
+    const base = slugify(descriptor, source, config);
+    let slug = base;
+    let counter = 2;
+    while (used.has(slug)) slug = `${base}-${counter++}`;
+    used.add(slug);
+    return slug;
+  };
+}
+
+/** Resolve a full normalized frontmatter record from a parsed file and its body. */

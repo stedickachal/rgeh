@@ -79,3 +79,43 @@ export {
   renderIndexMarkdown,
   renderVerificationReport,
 };
+
+/** Plan the full pipeline without touching the filesystem. */
+export function planPipeline(root = DEFAULT_ROOT, config = loadTaxonomy()) {
+  const rootDir = resolve(root);
+  if (!existsSync(rootDir)) throw new Error(`Root directory does not exist: ${rootDir}`);
+  const entries = readdirSync(rootDir, { withFileTypes: true })
+    .filter((e) => e.isFile() && e.name.toLowerCase().endsWith(config.filename.extension.toLowerCase()))
+    .map((e) => e.name)
+    .sort((a, b) => a.localeCompare(b, config.output.locale || 'zh-Hans-CN'));
+
+  const allocateSlug = createSlugAllocator(config);
+  const planned = [];
+  for (const filename of entries) {
+    const raw = readFileSync(join(rootDir, filename), 'utf8');
+    const parsed = parseFilename(filename, raw, config);
+    const body = stripFrontmatter(raw, config);
+    const { slug, meta } = resolveMetadata(parsed, body, allocateSlug, config);
+    planned.push({
+      filename,
+      slug,
+      meta,
+      absPath: join(rootDir, meta.canonical_url),
+      content: buildFrontmatter(meta, config) + body,
+    });
+  }
+  const { index, migrationMap } = buildIndex(planned, config);
+  const report = renderIndexMarkdown(index, config);
+  return { entries, planned, index, migrationMap, report, config };
+}
+
+/** Remove migrated source files from the root directory after their copies are written. */
+export function removeRootSources(root, entries) {
+  const rootDir = resolve(root);
+  for (const filename of entries) {
+    const from = join(rootDir, filename);
+    if (existsSync(from)) unlinkSync(from);
+  }
+}
+
+/** Run the pipeline (or preview it when dryRun is true). */

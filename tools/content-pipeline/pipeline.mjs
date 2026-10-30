@@ -119,3 +119,43 @@ export function removeRootSources(root, entries) {
 }
 
 /** Run the pipeline (or preview it when dryRun is true). */
+export function runPipeline(root = DEFAULT_ROOT, { dryRun = false, config = loadTaxonomy() } = {}) {
+  const plan = planPipeline(root, config);
+  if (!dryRun) {
+    const rootDir = resolve(root);
+    for (const { absPath, content } of plan.planned) {
+      mkdirSync(dirname(absPath), { recursive: true });
+      writeFileSync(absPath, content, 'utf8');
+    }
+    writeIndex(rootDir, plan.index, plan.migrationMap, config);
+    const reportPath = join(rootDir, config.output.report_filename);
+    mkdirSync(dirname(reportPath), { recursive: true });
+    writeFileSync(reportPath, plan.report, 'utf8');
+    removeRootSources(rootDir, plan.entries);
+  }
+  return plan;
+}
+
+/** Parse CLI arguments with explicit errors. */
+export function parseArgs(argv = process.argv.slice(2)) {
+  const opts = {
+    root: DEFAULT_ROOT,
+    config: DEFAULT_TAXONOMY_PATH,
+    dryRun: false,
+    verify: false,
+    report: null,
+    help: false,
+  };
+  for (let i = 0; i < argv.length; i++) {
+    const arg = argv[i];
+    if (arg === '--help' || arg === '-h') opts.help = true;
+    else if (arg === '--dry-run' || arg === '--check') opts.dryRun = true;
+    else if (arg === '--verify') opts.verify = true;
+    else if (arg === '--root' || arg === '--config' || arg === '--report') {
+      const value = argv[++i];
+      if (!value || value.startsWith('--')) throw new Error(`Missing value for ${arg}`);
+      opts[arg.slice(2)] = resolve(value);
+    } else throw new Error(`Unknown option: ${arg}`);
+  }
+  return opts;
+}

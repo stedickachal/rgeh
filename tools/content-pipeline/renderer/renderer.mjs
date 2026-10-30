@@ -11,3 +11,22 @@ export function escapeCell(value) {
 }
 
 /** Aggregate counts for a set of index records. */
+export function summarizeIndex(records) {
+  const countBy = (key) => {
+    const map = new Map();
+    for (const rec of records) {
+      const k = String(rec[key] ?? '(none)');
+      map.set(k, (map.get(k) || 0) + 1);
+    }
+    return Object.fromEntries([...map].sort((a, b) => a[0].localeCompare(b[0], 'zh-Hans-CN')));
+  };
+  return {
+    total: records.length,
+    byYear: countBy('year'),
+    byCategory: countBy('category'),
+    byRiskLevel: countBy('risk_level'),
+    byStatus: countBy('status'),
+  };
+}
+
+/** Render a stable Markdown index report from index records. */

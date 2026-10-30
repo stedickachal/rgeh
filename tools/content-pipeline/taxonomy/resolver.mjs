@@ -8,3 +8,21 @@ import { slugify } from '../parser/parser.mjs';
 import { assertValidFrontmatter } from '../validator/validator.mjs';
 
 /** Map a free-form descriptor/source into a controlled category bucket. */
+export function classifyCategory(descriptor, source = '', config = loadTaxonomy()) {
+  const text = `${descriptor} ${source}`.toLowerCase();
+  for (const bucket of config.taxonomy.buckets) {
+    if (bucket.patterns.some((p) => text.includes(String(p).toLowerCase()))) {
+      return bucket.name;
+    }
+  }
+  return config.taxonomy.default_category;
+}
+
+/** Assign a risk level from config-defined promotional signal density. */
+export function classifyRisk(body, config = loadTaxonomy()) {
+  const text = String(body ?? '');
+  const score = config.risk.signals.reduce((n, word) => n + (text.includes(word) ? 1 : 0), 0);
+  if (score >= config.risk.high_threshold) return 'high';
+  if (score >= config.risk.medium_threshold) return 'medium';
+  return 'low';
+}

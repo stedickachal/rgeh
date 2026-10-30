@@ -68,3 +68,14 @@ export function renderIndexMarkdown(records, config = loadTaxonomy()) {
   ];
   return lines.join('\n');
 }
+
+/** Render a Markdown table of migration errors (empty string when none). */
+export function renderVerificationReport(verification) {
+  if (verification.ok) return 'Verification passed.\n';
+  return [
+    `# Verification Failed (${verification.errors.length} error(s))`,
+    '',
+    ...verification.errors.map((err) => `- ${escapeCell(err)}`),
+    '',
+  ].join('\n');
+}

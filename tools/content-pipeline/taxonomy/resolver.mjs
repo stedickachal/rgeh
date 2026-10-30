@@ -26,3 +26,10 @@ export function classifyRisk(body, config = loadTaxonomy()) {
   if (score >= config.risk.medium_threshold) return 'medium';
   return 'low';
 }
+
+/** Build a canonical repository-relative content path. */
+export function buildCanonicalUrl(year, slug, config = loadTaxonomy()) {
+  return `${config.frontmatter.canonical_url_prefix}/${year}/${slug}.md`;
+}
+
+/** Allocate collision-free slugs for a sequence of parsed descriptors. */

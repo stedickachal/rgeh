@@ -159,3 +159,43 @@ export function parseArgs(argv = process.argv.slice(2)) {
   }
   return opts;
 }
+
+/** CLI entry point. */
+export function main(argv = process.argv.slice(2)) {
+  const opts = parseArgs(argv);
+  if (opts.help) {
+    console.log('Usage: node tools/content-pipeline/pipeline.mjs [--root <dir>] [--config <file>] [--dry-run|--verify] [--report <file>]');
+    return;
+  }
+  const config = loadTaxonomy(opts.config, { cache: false });
+  if (!existsSync(opts.root)) throw new Error(`Root directory does not exist: ${opts.root}`);
+  if (opts.verify) {
+    const result = verifyIndex(opts.root, config);
+    const text = renderVerificationReport(result);
+    if (opts.report) {
+      mkdirSync(dirname(opts.report), { recursive: true });
+      writeFileSync(opts.report, text, 'utf8');
+    }
+    console.log(text.trimEnd());
+    if (!result.ok) process.exitCode = 1;
+    return;
+  }
+  const plan = runPipeline(opts.root, { dryRun: opts.dryRun, config });
+  if (opts.report) {
+    mkdirSync(dirname(opts.report), { recursive: true });
+    writeFileSync(opts.report, plan.report, 'utf8');
+  }
+  const verb = opts.dryRun ? 'Would migrate' : 'Migrated';
+  const years = new Set(plan.index.map((x) => x.year)).size;
+  console.log(`${verb} ${plan.entries.length} article(s) into ${years} year directory(ies).`);
+  console.log(`Wrote ${relative(opts.root, join(opts.root, config.output.index_filename))}, ${relative(opts.root, join(opts.root, config.output.report_filename))}.`);
+}
+
+if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+  try {
+    main();
+  } catch (err) {
+    console.error(`Content pipeline error: ${err.message}`);
+    process.exitCode = 1;
+  }
+}

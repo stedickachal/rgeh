@@ -11,3 +11,15 @@ export function quoteYaml(value) {
 }
 
 /** Render normalized YAML frontmatter in the config-defined field order. */
+export function buildFrontmatter(meta, config = loadTaxonomy()) {
+  const order = config.frontmatter.field_order;
+  const lines = ['---'];
+  for (const field of order) {
+    const value = meta[field];
+    lines.push(`${field}: ${field === 'year' ? Number(value) : quoteYaml(value)}`);
+  }
+  lines.push('---', '');
+  return lines.join('\n');
+}
+
+/** Validate a frontmatter object against the taxonomy schema constraints. */

@@ -54,3 +54,14 @@ export function assertValidFrontmatter(meta, label = 'frontmatter', config = loa
   if (errors.length) throw new Error(`${label}: ${errors.join(', ')}`);
   return meta;
 }
+
+/** Check that parsed frontmatter agrees with an index entry on all fields. */
+export function compareFrontmatter(parsed, expected, config = loadTaxonomy()) {
+  const errors = [];
+  for (const field of config.frontmatter.required) {
+    if (String(parsed[field]) !== String(expected[field])) {
+      errors.push(`frontmatter.${field} differs from index`);
+    }
+  }
+  return errors;
+}

@@ -46,3 +46,17 @@ export function createSlugAllocator(config = loadTaxonomy()) {
 }
 
 /** Resolve a full normalized frontmatter record from a parsed file and its body. */
+export function resolveMetadata(parsed, body, allocateSlug, config = loadTaxonomy()) {
+  const slug = allocateSlug(parsed.descriptor, parsed.source);
+  const meta = {
+    title: parsed.title,
+    year: parsed.year,
+    category: classifyCategory(parsed.descriptor, parsed.source, config),
+    source: parsed.source,
+    status: config.frontmatter.default_status,
+    risk_level: classifyRisk(body, config),
+    canonical_url: buildCanonicalUrl(parsed.year, slug, config),
+  };
+  assertValidFrontmatter(meta, parsed.filename, config);
+  return { slug, meta };
+}

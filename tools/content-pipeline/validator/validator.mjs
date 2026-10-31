@@ -47,3 +47,10 @@ export function validateFrontmatter(meta, config = loadTaxonomy()) {
   }
   return errors;
 }
+
+/** Validate a frontmatter object and throw a descriptive error on failure. */
+export function assertValidFrontmatter(meta, label = 'frontmatter', config = loadTaxonomy()) {
+  const errors = validateFrontmatter(meta, config);
+  if (errors.length) throw new Error(`${label}: ${errors.join(', ')}`);
+  return meta;
+}

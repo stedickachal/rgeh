@@ -23,3 +23,27 @@ export function buildFrontmatter(meta, config = loadTaxonomy()) {
 }
 
 /** Validate a frontmatter object against the taxonomy schema constraints. */
+export function validateFrontmatter(meta, config = loadTaxonomy()) {
+  const fm = config.frontmatter;
+  const { filename: rules } = config;
+  const errors = [];
+  for (const field of fm.required) {
+    if (meta?.[field] === undefined || meta[field] === null || meta[field] === '') {
+      errors.push(`missing ${field}`);
+    }
+  }
+  if (typeof meta?.title !== 'string' || meta.title.length < 1) errors.push('invalid title');
+  if (!Number.isInteger(meta?.year) || meta.year < rules.year_min || meta.year > rules.year_max) {
+    errors.push('invalid year');
+  }
+  if (typeof meta?.category !== 'string' || meta.category.length < 1) errors.push('invalid category');
+  if (typeof meta?.source !== 'string' || meta.source.length < 1) errors.push('invalid source');
+  if (!fm.status.includes(meta?.status)) errors.push(`invalid status: ${meta?.status}`);
+  if (!fm.risk_level.includes(meta?.risk_level)) errors.push(`invalid risk_level: ${meta?.risk_level}`);
+  const expectedPath = `${fm.canonical_url_prefix}/${meta?.year}/`;
+  if (typeof meta?.canonical_url !== 'string' || !meta.canonical_url.startsWith(expectedPath)
+      || !meta.canonical_url.endsWith('.md')) {
+    errors.push(`invalid canonical_url: ${meta?.canonical_url}`);
+  }
+  return errors;
+}

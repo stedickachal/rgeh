@@ -25,6 +25,10 @@ import {
   assertValidFrontmatter,
   compareFrontmatter,
 } from './validator/validator.mjs';
+import { loadValidationRules, DEFAULT_VALIDATION_RULES_PATH } from './validator/rules.mjs';
+import { validateDocument, extractSlug } from './validator/document-validator.mjs';
+import { renderDiagnostics, ValidationError } from './validator/errors.mjs';
+import { lineOfFrontmatterKey } from './validator/checks.mjs';
 import {
   classifyCategory,
   classifyRisk,

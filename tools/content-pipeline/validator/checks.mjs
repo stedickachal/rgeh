@@ -235,3 +235,86 @@ export function lineOfFrontmatterKey(text, key) {
   }
   return 1;
 }
+
+/** Validate frontmatter field values with per-field line numbers and codes. */
+export function validateMetadataFields(fields, { path = '<input>', rawText = '', config, rules } = {}) {
+  const diagnostics = [];
+  const fm = config?.frontmatter ?? {};
+  const yearRules = config?.filename ?? {};
+  const required = fm.required ?? ['title', 'year', 'category', 'source', 'status', 'risk_level', 'canonical_url'];
+  const categories = new Set((config?.taxonomy?.buckets ?? []).map((b) => b.name));
+  if (config?.taxonomy?.default_category) categories.add(config.taxonomy.default_category);
+
+  for (const key of required) {
+    const value = fields?.[key];
+    if (value === undefined || value === null || value === '' || (typeof value === 'number' && Number.isNaN(value))) {
+      diagnostics.push(createDiagnostic(ERROR_CODES.MISSING_REQUIRED_FIELD, {
+        path, line: lineOfFrontmatterKey(rawText, key),
+        message: `Missing required frontmatter field "${key}"`,
+        hint: `Add "${key}" to the frontmatter block`,
+      }));
+    }
+  }
+  if (fields?.year !== undefined && fields.year !== '') {
+    const min = yearRules.year_min ?? 2000;
+    const max = yearRules.year_max ?? 2100;
+    const year = typeof fields.year === 'number' ? fields.year : (rules?.frontmatter?.int_year_type !== false && /^\d+$/.test(String(fields.year)) ? Number(fields.year) : NaN);
+    if (!Number.isInteger(year) || year < min || year > max) {
+      diagnostics.push(createDiagnostic(ERROR_CODES.INVALID_YEAR, {
+        path, line: lineOfFrontmatterKey(rawText, 'year'),
+        message: `Invalid year "${fields.year}" (expected integer between ${min} and ${max})`,
+        hint: 'Use a 4-digit publication year within the configured range',
+      }));
+    }
+    if (typeof fields.year !== 'number' && rules?.frontmatter?.int_year_type !== false) {
+      diagnostics.push(createDiagnostic(ERROR_CODES.INVALID_FIELD, {
+        path, line: lineOfFrontmatterKey(rawText, 'year'),
+        message: 'Frontmatter "year" must be an unquoted integer',
+      }));
+    }
+  }
+  if (fields?.category !== undefined && fields.category !== '') {
+    if (rules?.frontmatter?.allowed_categories_source === 'taxonomy.json' && categories.size > 0
+        && !categories.has(String(fields.category))) {
+      diagnostics.push(createDiagnostic(ERROR_CODES.INVALID_CATEGORY, {
+        path, line: lineOfFrontmatterKey(rawText, 'category'),
+        message: `Invalid category "${fields.category}"`,
+        hint: `Allowed categories: ${[...categories].sort().join(', ')}`,
+      }));
+    }
+  }
+  for (const field of ['title', 'source']) {
+    if (fields?.[field] !== undefined && (typeof fields[field] !== 'string' || !fields[field].trim())) {
+      diagnostics.push(createDiagnostic(ERROR_CODES.INVALID_FIELD, {
+        path, line: lineOfFrontmatterKey(rawText, field),
+        message: `Frontmatter "${field}" must be a non-empty string`,
+      }));
+    }
+  }
+  if (fields?.status !== undefined && !(fm.status ?? []).includes(fields.status)) {
+    diagnostics.push(createDiagnostic(ERROR_CODES.INVALID_FIELD, {
+      path, line: lineOfFrontmatterKey(rawText, 'status'),
+      message: `Invalid status "${fields.status}"`,
+      hint: `Allowed values: ${(fm.status ?? []).join(', ')}`,
+    }));
+  }
+  if (fields?.risk_level !== undefined && !(fm.risk_level ?? []).includes(fields.risk_level)) {
+    diagnostics.push(createDiagnostic(ERROR_CODES.INVALID_FIELD, {
+      path, line: lineOfFrontmatterKey(rawText, 'risk_level'),
+      message: `Invalid risk_level "${fields.risk_level}"`,
+      hint: `Allowed values: ${(fm.risk_level ?? []).join(', ')}`,
+    }));
+  }
+  if (fields?.canonical_url !== undefined) {
+    const prefix = fm.canonical_url_prefix ?? 'content/articles';
+    const expected = new RegExp(`^${prefix.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}/\\d{4}/[A-Za-z0-9._-]+\\.md$`);
+    if (typeof fields.canonical_url !== 'string' || !expected.test(fields.canonical_url)) {
+      diagnostics.push(createDiagnostic(ERROR_CODES.INVALID_FIELD, {
+        path, line: lineOfFrontmatterKey(rawText, 'canonical_url'),
+        message: `Invalid canonical_url "${fields.canonical_url}"`,
+        hint: `Expected ${prefix}/<year>/<slug>.md`,
+      }));
+    }
+  }
+  return diagnostics;
+}

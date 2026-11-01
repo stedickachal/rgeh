@@ -225,3 +225,13 @@ export function parseFrontmatterStrict(text, { path = '<input>', rules, config }
     present: true,
   };
 }
+
+/** Locate the 1-based line of a frontmatter key in the raw document text. */
+export function lineOfFrontmatterKey(text, key) {
+  const lines = String(text ?? '').split(/\r?\n/);
+  const re = new RegExp(`^\\s*${key}\\s*:`);
+  for (let i = 0; i < lines.length; i++) {
+    if (re.test(lines[i])) return i + 1;
+  }
+  return 1;
+}

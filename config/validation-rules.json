@@ -1,0 +1,49 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://rgeh.local/config/validation-rules.json",
+  "title": "Content validation boundary rules",
+  "description": "Config-driven limits and diagnostics policy for tools/content-pipeline/validator.",
+  "version": 1,
+  "encoding": {
+    "require_utf8": true,
+    "supported_encodings": ["utf-8"],
+    "reject_bom": false,
+    "reject_invalid_utf8": true,
+    "reject_nul_byte": true,
+    "reject_replacement_char": false,
+    "reject_invisible_controls": false
+  },
+  "limits": {
+    "max_file_bytes": 1048576,
+    "min_file_bytes": 1,
+    "max_frontmatter_bytes": 16384,
+    "max_line_length": 8192,
+    "max_total_files": 10000,
+    "max_error_count": 200
+  },
+  "frontmatter": {
+    "require_leading_delimiter": true,
+    "require_closing_delimiter": true,
+    "allow_duplicate_keys": false,
+    "allow_unknown_keys": false,
+    "require_quoted_scalars": false,
+    "key_pattern": "^[a-z][a-z0-9_]*$",
+    "allowed_categories_source": "taxonomy.json",
+    "int_year_type": true
+  },
+  "links": {
+    "check_internal_links": true,
+    "internal_link_pattern": "\\]\\(#?([^)#\\s]+)\\)",
+    "ignore_external_schemes": ["http:", "https:", "mailto:", "data:"],
+    "allow_fragments": true,
+    "resolve_relative_to": "file"
+  },
+  "diagnostics": {
+    "fail_fast": true,
+    "include_path": true,
+    "include_line": true,
+    "include_column": false,
+    "sort_by": ["path", "line", "code"],
+    "exit_code_on_error": 1
+  }
+}

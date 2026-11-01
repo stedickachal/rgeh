@@ -106,3 +106,122 @@ export function validateRawBytes(bytes, { path = '<input>', rules } = {}) {
   }
   return { text, diagnostics, ok: diagnostics.length === 0 };
 }
+
+/** Parse a leading YAML frontmatter block strictly, with line numbers. */
+export function parseFrontmatterStrict(text, { path = '<input>', rules, config } = {}) {
+  const fmRules = rules?.frontmatter ?? {};
+  const limits = rules?.limits ?? {};
+  const diagnostics = [];
+  const source = String(text ?? '').replace(/^\uFEFF/, '');
+  const startsWithDelimiter = /^---[ \t]*\r?\n/.test(source);
+  if (!startsWithDelimiter) {
+    if (fmRules.require_leading_delimiter !== false) {
+      diagnostics.push(createDiagnostic(ERROR_CODES.MALFORMED_FRONTMATTER, {
+        path, line: 1, message: 'Missing leading "---" frontmatter delimiter',
+        hint: 'Start the document with a --- line followed by key: value fields',
+      }));
+    }
+    return { fields: null, body: source, bodyLineOffset: 1, diagnostics, present: false };
+  }
+
+  const lines = source.split(/\r?\n/);
+  let closingIndex = -1;
+  for (let i = 1; i < lines.length; i++) {
+    if (/^---[ \t]*\r?$/.test(lines[i])) {
+      closingIndex = i;
+      break;
+    }
+  }
+  if (closingIndex === -1) {
+    diagnostics.push(createDiagnostic(ERROR_CODES.MALFORMED_FRONTMATTER, {
+      path, line: 1, message: 'Unclosed frontmatter block (missing closing "---" delimiter)',
+      hint: 'Add a closing --- line after the frontmatter fields',
+    }));
+    return { fields: null, body: '', bodyLineOffset: lines.length + 1, diagnostics, present: true };
+  }
+
+  const blockText = lines.slice(1, closingIndex).join('\n');
+  const maxFmBytes = limits.max_frontmatter_bytes;
+  if (Number.isInteger(maxFmBytes) && Buffer.byteLength(blockText, 'utf8') > maxFmBytes) {
+    diagnostics.push(createDiagnostic(ERROR_CODES.MALFORMED_FRONTMATTER, {
+      path, line: 2, message: `Frontmatter block exceeds ${maxFmBytes} bytes`,
+      hint: 'Shorten or remove unnecessary frontmatter fields',
+    }));
+  }
+
+  const allowedKeys = new Set(config?.frontmatter?.field_order ?? [
+    'title', 'year', 'category', 'source', 'status', 'risk_level', 'canonical_url',
+  ]);
+  const keyRe = fmRules.key_pattern ? new RegExp(fmRules.key_pattern) : /^[a-z][a-z0-9_]*$/;
+  const fields = {};
+  const seen = new Map();
+  for (let i = 1; i < closingIndex; i++) {
+    const lineNo = i + 1;
+    const raw = lines[i];
+    if (!raw.trim()) continue;
+    const match = /^([A-Za-z_][A-Za-z0-9_]*)\s*:\s*(.*)$/.exec(raw);
+    if (!match) {
+      diagnostics.push(createDiagnostic(ERROR_CODES.MALFORMED_FRONTMATTER, {
+        path, line: lineNo, message: `Malformed frontmatter line: ${raw.slice(0, 80)}`,
+        hint: 'Use "key: value" syntax on each line',
+      }));
+      continue;
+    }
+    const key = match[1];
+    const valueRaw = match[2].trim();
+    if (fmRules.allow_duplicate_keys === false && seen.has(key)) {
+      diagnostics.push(createDiagnostic(ERROR_CODES.DUPLICATE_FRONTMATTER_KEY, {
+        path, line: lineNo, message: `Duplicate frontmatter key "${key}" (first seen on line ${seen.get(key)})`,
+        hint: 'Keep exactly one declaration per key',
+      }));
+      continue;
+    }
+    seen.set(key, lineNo);
+    if (fmRules.allow_unknown_keys === false && !allowedKeys.has(key)) {
+      diagnostics.push(createDiagnostic(ERROR_CODES.UNKNOWN_FRONTMATTER_KEY, {
+        path, line: lineNo, message: `Unknown frontmatter key "${key}"`,
+        hint: `Allowed keys: ${[...allowedKeys].join(', ')}`,
+      }));
+    }
+    if (!keyRe.test(key)) {
+      diagnostics.push(createDiagnostic(ERROR_CODES.MALFORMED_FRONTMATTER, {
+        path, line: lineNo, message: `Invalid frontmatter key "${key}"`,
+      }));
+    }
+    if (valueRaw.startsWith('"')) {
+      if (!/^"(?:[^"\\]|\\.)*"$/.test(valueRaw)) {
+        diagnostics.push(createDiagnostic(ERROR_CODES.MALFORMED_FRONTMATTER, {
+          path, line: lineNo, message: `Unterminated or invalid quoted value for "${key}"`,
+          hint: 'Escape internal quotes and backslashes in double-quoted values',
+        }));
+        continue;
+      }
+      fields[key] = valueRaw.slice(1, -1).replace(/\\"/g, '"').replace(/\\\\/g, '\\');
+    } else if (valueRaw.startsWith("'")) {
+      if (!/^'(?:[^'\\]|\\.)*'$/.test(valueRaw)) {
+        diagnostics.push(createDiagnostic(ERROR_CODES.MALFORMED_FRONTMATTER, {
+          path, line: lineNo, message: `Unterminated single-quoted value for "${key}"`,
+        }));
+        continue;
+      }
+      fields[key] = valueRaw.slice(1, -1).replace(/\\'/g, "'");
+    } else if (valueRaw.includes(':') || /[\[\]{}#]/.test(valueRaw)) {
+      diagnostics.push(createDiagnostic(ERROR_CODES.MALFORMED_FRONTMATTER, {
+        path, line: lineNo, message: `Unsupported YAML structure in frontmatter key "${key}"`,
+        hint: 'Use flat scalar values only',
+      }));
+    } else if (/^-?\d+$/.test(valueRaw)) {
+      fields[key] = Number(valueRaw);
+    } else {
+      fields[key] = valueRaw;
+    }
+  }
+  const bodyStart = closingIndex + 1;
+  return {
+    fields,
+    body: lines.slice(bodyStart).join('\n').replace(/^\s+/, ''),
+    bodyLineOffset: bodyStart + 1,
+    diagnostics,
+    present: true,
+  };
+}

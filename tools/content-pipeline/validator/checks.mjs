@@ -318,3 +318,40 @@ export function validateMetadataFields(fields, { path = '<input>', rawText = '',
   }
   return diagnostics;
 }
+
+/** Validate Markdown internal links (`[text](target)`) against existing files. */
+export function validateInternalLinks(body, { path = '<input>', root = null, lineOffset = 1, rules } = {}) {
+  const diagnostics = [];
+  const linkRules = rules?.links ?? {};
+  if (linkRules.check_internal_links === false) return diagnostics;
+  const re = new RegExp(linkRules.internal_link_pattern || '\\]\\(#?([^)#\\s]+)\\)', 'g');
+  const baseDir = root && isAbsolute(path) ? dirname(path) : (root ? resolve(root) : process.cwd());
+  const available = new Set();
+  const text = String(body ?? '');
+  for (const match of text.matchAll(re)) {
+    const target = match[1].split(/[?#]/)[0];
+    if (!target) continue;
+    if (linkRules.ignore_external_schemes?.some((s) => target.toLowerCase().startsWith(s.toLowerCase()))) continue;
+    if (/^[a-z][a-z0-9+.-]*:/i.test(target) || target.startsWith('//')) continue;
+    const decoded = decodeURIComponentSafe(target);
+    const candidate = isAbsolute(decoded) ? decoded : resolve(baseDir, decoded);
+    if (!existsSync(candidate)) {
+      const line = lineOffset + lineAtOffset(text, match.index);
+      diagnostics.push(createDiagnostic(ERROR_CODES.BROKEN_INTERNAL_LINK, {
+        path, line,
+        message: `Broken internal link target "${target}"`,
+        hint: 'Correct the relative path or create the target file',
+      }));
+    }
+  }
+  return diagnostics;
+}
+
+/** Decode URI escapes without throwing on malformed percent sequences. */
+function decodeURIComponentSafe(value) {
+  try {
+    return decodeURIComponent(value.replace(/\+/g, ' '));
+  } catch {
+    return value;
+  }
+}

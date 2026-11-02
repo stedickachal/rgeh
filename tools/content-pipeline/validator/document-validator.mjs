@@ -28,3 +28,72 @@ export function extractSlug(pathOrCanonical) {
 }
 
 /** Validate one Markdown document from a byte buffer (or UTF-8 string). */
+export function validateDocument(input, {
+  path = '<input>',
+  root = null,
+  label = null,
+  config = loadTaxonomy(),
+  rules = loadValidationRules(),
+  seenSlugs = null,
+  seenCanonicalUrls = null,
+} = {}) {
+  const display = label ?? displayPath(path, root);
+  const collector = createDiagnosticCollector({
+    maxErrors: rules.limits.max_error_count,
+    failFast: rules.diagnostics.fail_fast,
+  });
+  const bytes = typeof input === 'string' ? Buffer.from(input, 'utf8') : input;
+  const raw = validateRawBytes(bytes, { path: display, rules });
+  collector.addAll(raw.diagnostics);
+  if (raw.diagnostics.some((d) => d.code === ERROR_CODES.INVALID_INPUT
+    || d.code === ERROR_CODES.UNSUPPORTED_ENCODING
+    || d.code === ERROR_CODES.EMPTY_BODY)) {
+    return { ok: false, errors: collector.errors, fields: null, body: '', diagnostics: collector };
+  }
+
+  const parsed = parseFrontmatterStrict(raw.text, { path: display, rules, config });
+  collector.addAll(parsed.diagnostics);
+  collector.addAll(validateMetadataFields(parsed.fields, {
+    path: display, rawText: raw.text, config, rules,
+  }));
+
+  const body = parsed.present ? parsed.body : raw.text;
+  const lineOffset = parsed.present ? parsed.bodyLineOffset : 1;
+  if (rules.links.check_internal_links !== false && path && path !== '<input>') {
+    collector.addAll(validateInternalLinks(body, { path, root, lineOffset, rules }));
+  }
+
+  const slug = extractSlug(parsed.fields?.canonical_url || path);
+  if (seenSlugs && slug) {
+    if (seenSlugs.has(slug)) {
+      collector.add(ERROR_CODES.DUPLICATE_SLUG, {
+        path: display, line: 1,
+        message: `Duplicate slug "${slug}" (first seen in ${seenSlugs.get(slug)})`,
+        hint: 'Give each article a unique canonical_url slug',
+      });
+    } else {
+      seenSlugs.set(slug, display);
+    }
+  }
+  const canonical = parsed.fields?.canonical_url;
+  if (seenCanonicalUrls && typeof canonical === 'string') {
+    if (seenCanonicalUrls.has(canonical)) {
+      collector.add(ERROR_CODES.DUPLICATE_CANONICAL_URL, {
+        path: display, line: 1,
+        message: `Duplicate canonical_url "${canonical}" (first seen in ${seenCanonicalUrls.get(canonical)})`,
+        hint: 'Canonical URLs must be unique across the corpus',
+      });
+    } else {
+      seenCanonicalUrls.set(canonical, display);
+    }
+  }
+
+  return {
+    ok: collector.ok,
+    errors: collector.errors,
+    fields: parsed.fields,
+    body,
+    slug,
+    diagnostics: collector,
+  };
+}

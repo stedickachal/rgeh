@@ -97,3 +97,27 @@ export function validateDocument(input, {
     diagnostics: collector,
   };
 }
+
+/** Validate a document from a filesystem path. */
+export function validateFile(filePath, options = {}) {
+  const absPath = resolve(filePath);
+  const root = options.root ?? dirname(absPath);
+  let bytes;
+  try {
+    const stat = statSync(absPath);
+    if (stat.isDirectory()) {
+      throw new Error('Path is a directory, not a Markdown file');
+    }
+    bytes = readFileSync(absPath);
+  } catch (err) {
+    const display = displayPath(absPath, root);
+    const collector = createDiagnosticCollector({ failFast: true });
+    collector.add(ERROR_CODES.INVALID_INPUT, {
+      path: display, line: 1, message: `Cannot read file: ${err.message}`,
+    });
+    return { ok: false, errors: collector.errors, fields: null, body: '', diagnostics: collector };
+  }
+  return validateDocument(bytes, { ...options, path: absPath, root });
+}
+
+/** Validate a set of file paths with shared duplicate-slug detection. */

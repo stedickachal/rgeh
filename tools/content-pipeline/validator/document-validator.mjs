@@ -170,3 +170,42 @@ export function parseArgs(argv = process.argv.slice(2)) {
   }
   return opts;
 }
+
+/** CLI entry point: prints structured diagnostics and exits non-zero on error. */
+export function main(argv = process.argv.slice(2)) {
+  const opts = parseArgs(argv);
+  if (opts.help) {
+    console.log('Usage: node tools/content-pipeline/validator/document-validator.mjs <file...> [--root <dir>] [--config <file>] [--rules <file>] [--json]');
+    return { ok: true, errors: [] };
+  }
+  if (opts.files.length === 0) throw new Error('At least one Markdown file path is required');
+  const config = loadTaxonomy(opts.config, { cache: false });
+  const rules = loadValidationRules(opts.rules, { cache: false });
+  const root = opts.root ?? process.cwd();
+  const summary = validateDocuments(opts.files, { root, config, rules });
+  if (opts.json) {
+    console.log(JSON.stringify({
+      ok: summary.ok,
+      count: summary.count,
+      errorCount: summary.errors.length,
+      truncated: summary.truncated,
+      errors: summary.errors,
+    }, null, 2));
+  } else {
+    console.log(renderDiagnostics(summary.errors, { truncated: summary.truncated, root }).trimEnd());
+  }
+  if (!summary.ok) process.exitCode = rules.diagnostics.exit_code_on_error ?? 1;
+  return summary;
+}
+
+if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+  try {
+    main();
+  } catch (err) {
+    const diagnostic = err instanceof ValidationError
+      ? formatDiagnostic(err.diagnostics[0])
+      : err.message;
+    console.error(`Validation error: ${diagnostic}`);
+    process.exitCode = 1;
+  }
+}

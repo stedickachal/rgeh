@@ -121,3 +121,52 @@ export function validateFile(filePath, options = {}) {
 }
 
 /** Validate a set of file paths with shared duplicate-slug detection. */
+export function validateDocuments(filePaths, options = {}) {
+  const seenSlugs = new Map();
+  const seenCanonicalUrls = new Map();
+  const results = [];
+  const all = createDiagnosticCollector({
+    maxErrors: options.rules?.limits?.max_error_count ?? 200,
+    failFast: options.rules?.diagnostics?.fail_fast ?? true,
+  });
+  const root = options.root ?? null;
+  for (const filePath of filePaths) {
+    const result = validateFile(filePath, {
+      ...options, root, seenSlugs, seenCanonicalUrls,
+    });
+    results.push(result);
+    all.addAll(result.errors);
+    if (all.truncated) break;
+  }
+  return {
+    ok: all.ok,
+    count: filePaths.length,
+    errors: all.errors,
+    truncated: all.truncated,
+    results,
+  };
+}
+
+/** Parse CLI arguments for the document validator. */
+export function parseArgs(argv = process.argv.slice(2)) {
+  const opts = {
+    files: [],
+    root: null,
+    config: DEFAULT_TAXONOMY_PATH,
+    rules: DEFAULT_VALIDATION_RULES_PATH,
+    json: false,
+    help: false,
+  };
+  for (let i = 0; i < argv.length; i++) {
+    const arg = argv[i];
+    if (arg === '--help' || arg === '-h') opts.help = true;
+    else if (arg === '--json') opts.json = true;
+    else if (arg === '--root' || arg === '--config' || arg === '--rules') {
+      const value = argv[++i];
+      if (!value || value.startsWith('--')) throw new Error(`Missing value for ${arg}`);
+      opts[arg.slice(2)] = resolve(value);
+    } else if (arg.startsWith('--')) throw new Error(`Unknown option: ${arg}`);
+    else opts.files.push(resolve(arg));
+  }
+  return opts;
+}

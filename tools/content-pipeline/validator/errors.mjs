@@ -91,3 +91,43 @@ export function sortDiagnostics(diagnostics, keys = ['path', 'line', 'code']) {
 }
 
 /** Collect diagnostics with a configurable cap and fail-fast semantics. */
+export function createDiagnosticCollector({ maxErrors = 200, failFast = true } = {}) {
+  const items = [];
+  let truncated = false;
+  return {
+    add(entryOrCode, options) {
+      const item = typeof entryOrCode === 'string'
+        ? createDiagnostic(entryOrCode, options)
+        : createDiagnostic(entryOrCode.code, entryOrCode);
+      if (items.length >= maxErrors) {
+        truncated = true;
+        return item;
+      }
+      items.push(item);
+      return item;
+    },
+    addAll(entries) {
+      for (const entry of entries) this.add(entry);
+      return items;
+    },
+    get errors() {
+      return sortDiagnostics(items);
+    },
+    get length() {
+      return items.length;
+    },
+    get truncated() {
+      return truncated;
+    },
+    get ok() {
+      return items.length === 0;
+    },
+    /** Throw a structured ValidationError when any error exists (fail-fast). */
+    throwIfErrors() {
+      if (items.length === 0) return;
+      throw new ValidationError(items, { truncated, failFast });
+    },
+  };
+}
+
+/** Error class carrying structured diagnostics for programmatic consumers. */

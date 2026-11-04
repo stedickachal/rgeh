@@ -29,3 +29,44 @@ export const ERROR_CODES = Object.freeze({
   CONFIG_ERROR: 'E_CONFIG_ERROR',
 });
 
+const CODE_SEVERITY = Object.freeze({
+  E_EMPTY_BODY: 'error',
+  E_MALFORMED_FRONTMATTER: 'error',
+  E_DUPLICATE_FRONTMATTER_KEY: 'error',
+  E_UNKNOWN_FRONTMATTER_KEY: 'error',
+  E_MISSING_REQUIRED_FIELD: 'error',
+  E_INVALID_YEAR: 'error',
+  E_INVALID_CATEGORY: 'error',
+  E_INVALID_FIELD: 'error',
+  E_DUPLICATE_SLUG: 'error',
+  E_DUPLICATE_CANONICAL_URL: 'error',
+  E_BROKEN_INTERNAL_LINK: 'error',
+  E_UNSUPPORTED_ENCODING: 'error',
+  E_OVERSIZED_FILE: 'error',
+  E_INVALID_INPUT: 'error',
+  E_CONFIG_ERROR: 'error',
+});
+
+/** Create one normalized diagnostic object. */
+export function createDiagnostic(code, { path = '<input>', line = 1, column = null, message = '', hint = null, severity } = {}) {
+  if (!Object.hasOwn(ERROR_CODES, code) && !Object.values(ERROR_CODES).includes(code)) {
+    throw new RangeError(`Unknown diagnostic code: ${code}`);
+  }
+  const numericLine = Number.isInteger(line) && line > 0 ? line : 1;
+  return {
+    code,
+    severity: severity ?? CODE_SEVERITY[code] ?? 'error',
+    path: String(path ?? '<input>'),
+    line: numericLine,
+    ...(Number.isInteger(column) && column > 0 ? { column } : {}),
+    message: String(message || code),
+    ...(hint ? { hint: String(hint) } : {}),
+  };
+}
+
+/** Convenience factory bound to a diagnostic code. */
+export function diagnostic(code, options) {
+  return createDiagnostic(code, options);
+}
+
+/** Format one diagnostic as a deterministic single-line string. */

@@ -63,3 +63,8 @@ export function loadValidationRules(rulesPath = DEFAULT_VALIDATION_RULES_PATH, {
   if (cache) rulesCache.set(absPath, rules);
   return rules;
 }
+
+/** Clear the memoized validation-rules cache. */
+export function clearValidationRulesCache() {
+  rulesCache.clear();
+}

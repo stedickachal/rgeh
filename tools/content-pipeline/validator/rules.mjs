@@ -41,3 +41,25 @@ export function validateValidationRules(rules) {
   }
   return rules;
 }
+
+/** Load validation rules from disk (memoized by absolute path). */
+export function loadValidationRules(rulesPath = DEFAULT_VALIDATION_RULES_PATH, { cache = true } = {}) {
+  const absPath = resolve(rulesPath);
+  if (cache && rulesCache.has(absPath)) return rulesCache.get(absPath);
+  let raw;
+  try {
+    raw = readFileSync(absPath, 'utf8');
+  } catch (err) {
+    throw new Error(`Cannot read validation rules ${absPath}: ${err.message}`);
+  }
+  let parsed;
+  try {
+    parsed = JSON.parse(raw);
+  } catch (err) {
+    throw new Error(`Invalid JSON in validation rules ${absPath}: ${err.message}`);
+  }
+  validateValidationRules(parsed);
+  const rules = Object.freeze({ ...parsed, rulesPath: absPath });
+  if (cache) rulesCache.set(absPath, rules);
+  return rules;
+}

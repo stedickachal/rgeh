@@ -131,3 +131,53 @@ export function createDiagnosticCollector({ maxErrors = 200, failFast = true } =
 }
 
 /** Error class carrying structured diagnostics for programmatic consumers. */
+export class ValidationError extends Error {
+  constructor(diagnostics, { truncated = false, failFast = true, root = null } = {}) {
+    const sorted = sortDiagnostics(diagnostics);
+    const first = sorted[0];
+    const summary = first
+      ? `${sorted.length} validation error(s); first: ${formatDiagnostic(first)}`
+      : 'validation failed';
+    super(summary);
+    this.name = 'ValidationError';
+    this.code = 'E_VALIDATION_FAILED';
+    this.diagnostics = sorted;
+    this.count = sorted.length;
+    this.truncated = truncated;
+    this.failFast = failFast;
+    this.root = root;
+  }
+
+  toJSON() {
+    return {
+      ok: false,
+      code: this.code,
+      count: this.count,
+      truncated: this.truncated,
+      errors: this.diagnostics,
+    };
+  }
+
+  renderText() {
+    return renderDiagnostics(this.diagnostics, { truncated: this.truncated });
+  }
+}
+
+/** Render a diagnostic list as a stable Markdown/text report. */
+export function renderDiagnostics(diagnostics, { truncated = false, root = null } = {}) {
+  const sorted = sortDiagnostics(diagnostics);
+  if (sorted.length === 0) return 'Validation passed.\n';
+  const base = root ? resolve(root) : null;
+  const prefix = base ? `${relative(base, base) || '.'}/` : '';
+  const lines = [
+    `# Validation Failed (${sorted.length} error${sorted.length === 1 ? '' : 's'})`,
+    '',
+    ...sorted.map((d) => {
+      const path = base && d.path.startsWith(base) ? `${prefix}${relative(base, d.path).replace(/\\/g, '/')}` : d.path;
+      return `- ${formatDiagnostic({ ...d, path })}`;
+    }),
+  ];
+  if (truncated) lines.push('', 'Additional errors were omitted due to max_error_count.');
+  lines.push('');
+  return lines.join('\n');
+}

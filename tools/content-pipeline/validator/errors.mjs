@@ -70,3 +70,24 @@ export function diagnostic(code, options) {
 }
 
 /** Format one diagnostic as a deterministic single-line string. */
+export function formatDiagnostic(d) {
+  const location = `${d.path}:${d.line}${d.column ? `:${d.column}` : ''}`;
+  return `[${d.code}] ${location}: ${d.message}${d.hint ? ` (hint: ${d.hint})` : ''}`;
+}
+
+/** Deterministically sort diagnostics by path, line, and code. */
+export function sortDiagnostics(diagnostics, keys = ['path', 'line', 'code']) {
+  return [...diagnostics].sort((a, b) => {
+    for (const key of keys) {
+      const av = a[key] ?? '';
+      const bv = b[key] ?? '';
+      const cmp = typeof av === 'number' && typeof bv === 'number'
+        ? av - bv
+        : String(av).localeCompare(String(bv));
+      if (cmp !== 0) return cmp;
+    }
+    return String(a.message ?? '').localeCompare(String(b.message ?? ''));
+  });
+}
+
+/** Collect diagnostics with a configurable cap and fail-fast semantics. */

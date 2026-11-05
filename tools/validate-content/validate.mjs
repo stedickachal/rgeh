@@ -18,3 +18,46 @@ const __dirname = dirname(fileURLToPath(import.meta.url));
 const DEFAULT_ROOT = resolve(__dirname, '..', '..');
 
 /** Collect Markdown candidates from root (and recursively from content/). */
+export function collectMarkdownFiles(root, extension = '.md') {
+  const rootDir = resolve(root);
+  const found = [];
+  const visit = (dir, recursive) => {
+    if (!existsSync(dir)) return;
+    for (const entry of readdirSync(dir, { withFileTypes: true })) {
+      const full = join(dir, entry.name);
+      if (entry.isFile() && entry.name.toLowerCase().endsWith(extension.toLowerCase())) {
+        found.push(full);
+      } else if (recursive && entry.isDirectory() && !entry.name.startsWith('.')) {
+        visit(full, true);
+      }
+    }
+  };
+  visit(rootDir, false);
+  visit(join(rootDir, 'content'), true);
+  return found.sort((a, b) => a.localeCompare(b, 'zh-Hans-CN'));
+}
+
+/** Parse CLI options for the corpus validator. */
+export function parseArgs(argv = process.argv.slice(2)) {
+  const opts = {
+    root: DEFAULT_ROOT,
+    config: null,
+    rules: null,
+    report: null,
+    json: false,
+    noFailFast: false,
+    help: false,
+  };
+  for (let i = 0; i < argv.length; i++) {
+    const arg = argv[i];
+    if (arg === '--help' || arg === '-h') opts.help = true;
+    else if (arg === '--json') opts.json = true;
+    else if (arg === '--no-fail-fast') opts.noFailFast = true;
+    else if (arg === '--root' || arg === '--config' || arg === '--rules' || arg === '--report') {
+      const value = argv[++i];
+      if (!value || value.startsWith('--')) throw new Error(`Missing value for ${arg}`);
+      opts[arg.slice(2)] = resolve(value);
+    } else throw new Error(`Unknown option: ${arg}`);
+  }
+  return opts;
+}

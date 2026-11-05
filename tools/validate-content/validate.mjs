@@ -61,3 +61,43 @@ export function parseArgs(argv = process.argv.slice(2)) {
   }
   return opts;
 }
+
+/** Validate a corpus and return a structured report. */
+export function validateCorpus(root = DEFAULT_ROOT, {
+  config = loadTaxonomy(),
+  rules = loadValidationRules(),
+  failFast = rules.diagnostics.fail_fast,
+} = {}) {
+  const rootDir = resolve(root);
+  if (!existsSync(rootDir)) {
+    throw new ValidationError([{
+      code: 'E_INVALID_INPUT',
+      severity: 'error',
+      path: rootDir,
+      line: 1,
+      message: `Root directory does not exist: ${rootDir}`,
+    }]);
+  }
+  const files = collectMarkdownFiles(rootDir, config.filename.extension);
+  if (files.length > rules.limits.max_total_files) {
+    throw new ValidationError([{
+      code: 'E_OVERSIZED_FILE',
+      severity: 'error',
+      path: rootDir,
+      line: 1,
+      message: `Corpus has ${files.length} files, exceeding limits.max_total_files (${rules.limits.max_total_files})`,
+    }]);
+  }
+  const effectiveRules = failFast === rules.diagnostics.fail_fast
+    ? rules
+    : { ...rules, diagnostics: { ...rules.diagnostics, fail_fast: failFast } };
+  const result = validateDocuments(files, { root: rootDir, config, rules: effectiveRules });
+  return {
+    ok: result.ok,
+    root: rootDir,
+    filesChecked: result.count,
+    errorCount: result.errors.length,
+    truncated: result.truncated,
+    errors: result.errors,
+  };
+}

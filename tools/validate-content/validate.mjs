@@ -127,3 +127,12 @@ export function main(argv = process.argv.slice(2)) {
   if (!report.ok) process.exitCode = rules.diagnostics.exit_code_on_error ?? 1;
   return report;
 }
+
+if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+  try {
+    main();
+  } catch (err) {
+    console.error(`Validation error: ${err.message}`);
+    process.exitCode = 1;
+  }
+}

@@ -101,3 +101,29 @@ export function validateCorpus(root = DEFAULT_ROOT, {
     errors: result.errors,
   };
 }
+
+/** CLI entry point. */
+export function main(argv = process.argv.slice(2)) {
+  const opts = parseArgs(argv);
+  if (opts.help) {
+    console.log('Usage: node tools/validate-content/validate.mjs [--root <dir>] [--json] [--report <file>] [--no-fail-fast]');
+    return { ok: true, errors: [] };
+  }
+  const config = loadTaxonomy(opts.config ?? undefined, { cache: false });
+  const rules = loadValidationRules(opts.rules ?? undefined, { cache: false });
+  const report = validateCorpus(opts.root, {
+    config, rules, failFast: opts.noFailFast ? false : rules.diagnostics.fail_fast,
+  });
+  const text = opts.json
+    ? JSON.stringify(report, null, 2) + '\n'
+    : (report.ok
+      ? `Validation passed (${report.filesChecked} file(s) checked).\n`
+      : renderDiagnostics(report.errors, { truncated: report.truncated, root: report.root }));
+  if (opts.report) {
+    mkdirSync(dirname(opts.report), { recursive: true });
+    writeFileSync(opts.report, text, 'utf8');
+  }
+  process.stdout.write(text);
+  if (!report.ok) process.exitCode = rules.diagnostics.exit_code_on_error ?? 1;
+  return report;
+}

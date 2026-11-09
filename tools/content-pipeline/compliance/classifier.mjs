@@ -104,3 +104,16 @@ export function classifyText(input, { rules = loadComplianceRules(), filename = 
     categories,
   };
 }
+
+/** Classify a document-like object with filename, title, and body. */
+export function classifyDocument(document, options = {}) {
+  const rules = options.rules ?? loadComplianceRules();
+  const filename = document.filename ?? '';
+  const title = document.title ?? '';
+  const body = document.body ?? document.content ?? '';
+  return classifyText(body, {
+    rules,
+    filename,
+    title,
+  });
+}

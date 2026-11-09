@@ -117,3 +117,10 @@ export function classifyDocument(document, options = {}) {
     title,
   });
 }
+
+/** Stable SHA-256 content hash used to invalidate stale review approvals. */
+export function contentHash(content) {
+  // Lazy import keeps the pure classifier usable in synchronous contexts.
+  return import('node:crypto').then(({ createHash }) =>
+    createHash('sha256').update(String(content ?? ''), 'utf8').digest('hex'));
+}

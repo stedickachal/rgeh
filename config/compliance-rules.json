@@ -1,0 +1,116 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://rgeh.local/config/compliance-rules.json",
+  "title": "Editorial compliance and risk classification rules",
+  "description": "Config-driven rule table for gambling promotion, guaranteed-profit language, download/payment prompts, and misleading official claims.",
+  "version": 1,
+  "normalization": {
+    "unicode_nfkc": true,
+    "strip_combining_marks": true,
+    "strip_zero_width": true,
+    "strip_control_chars": true,
+    "collapse_whitespace": true,
+    "case_insensitive": true
+  },
+  "scoring": {
+    "high_min_score": 12,
+    "medium_min_score": 5,
+    "categories": ["gambling-promotion", "guaranteed-profit", "download-payment-prompt", "misleading-official-claim"]
+  },
+  "review_policy": {
+    "review_status": "review",
+    "clean_status": "archived",
+    "min_score_for_review": 5,
+    "review_categories": ["gambling-promotion", "guaranteed-profit", "download-payment-prompt", "misleading-official-claim"],
+    "min_severity_for_review": "medium"
+  },
+  "release_gate": {
+    "block_on_frontmatter_status": ["review", "quarantined"],
+    "require_decision_for_flagged": true,
+    "invalidate_approval_on_hash_change": true,
+    "review_queue_filename": "content/review-queue.md",
+    "decisions_filename": "content/review-decisions.json"
+  },
+  "rules": [
+    {
+      "id": "GP-001",
+      "category": "gambling-promotion",
+      "severity": "critical",
+      "weight": 6,
+      "title": "Lottery betting product names",
+      "description": "Names of instant lottery / betting products used to attract participants.",
+      "patterns": ["快3", "分分快3", "1分快3", "一分钟快3", "3分快3", "幸运快3", "极速快3", "中国福彩", "彩票", "特码", "大小单双", "豹子", "对子", "开奖结果", "走势图"],
+      "regex_patterns": []
+    },
+    {
+      "id": "GP-002",
+      "category": "gambling-promotion",
+      "severity": "critical",
+      "weight": 6,
+      "title": "Betting mechanics and staking schemes",
+      "description": "Martingale / progression staking plans, odds, and wagering vocabulary.",
+      "patterns": ["倍投", "反倍投", "阶梯倍投", "本金", "投注", "下注", "赔率", "压大小", "计划表", "计划群", "计划在线", "网赌", "玩法", "回血", "上岸", "输钱", "翻盘"],
+      "regex_patterns": []
+    },
+    {
+      "id": "GP-003",
+      "category": "gambling-promotion",
+      "severity": "high",
+      "weight": 4,
+      "title": "Mentor and rebate recruitment",
+      "description": "Recruitment by mentors, agents, rebates, and deposit bonuses.",
+      "patterns": ["导师", "带赚", "老师会一对一", "包赔", "代理返佣", "抽成", "返利", "彩金", "送彩金", "邀请码", "首存", "存款", "充值", "微聊好友"],
+      "regex_patterns": []
+    },
+    {
+      "id": "GF-001",
+      "category": "guaranteed-profit",
+      "severity": "critical",
+      "weight": 7,
+      "title": "Guaranteed win or profit claims",
+      "description": "Absolute promises of winning, profit, or recovery of losses.",
+      "patterns": ["必中", "两期必中", "三期必中", "稳赚", "稳赢", "包赚", "包赔", "稳赚不赔", "必出", "必中的技巧", "稳赚公式", "稳赢技巧", "轻松上岸", "致富", "胜率98%", "成功率", "100%", "盈利技巧", "赚钱app", "怎么玩才会赢钱"],
+      "regex_patterns": ["胜率\\s*\\d{2,3}%"]
+    },
+    {
+      "id": "GF-002",
+      "category": "guaranteed-profit",
+      "severity": "high",
+      "weight": 4,
+      "title": "Predictive certainty and shortcut claims",
+      "description": "Claims of certain prediction, universal formulas, or insider plans.",
+      "patterns": ["精准预测", "最准全天计划", "预测推荐", "万能技巧", "一分钟学会", "预测神器", "开奖网站", "提前预测", "专家推荐号", "稳赚公式", "不中包赔", "翻倍必中"],
+      "regex_patterns": []
+    },
+    {
+      "id": "DP-001",
+      "category": "download-payment-prompt",
+      "severity": "critical",
+      "weight": 6,
+      "title": "Registration, download, and account opening calls to action",
+      "description": "Direct prompts to install an app, register, open an account, or visit a platform.",
+      "patterns": ["点击注册", "点击开户", "app下载", "下载安装", "扫码", "二维码", "网址复制浏览器打开", "浏览器打开", "注册总代理", "点击领取", "立即开户", "客服", "提现", "转账", "汇款"],
+      "regex_patterns": []
+    },
+    {
+      "id": "DP-002",
+      "category": "download-payment-prompt",
+      "severity": "high",
+      "weight": 5,
+      "title": "Off-site gambling domains and links",
+      "description": "External URLs or short domains used to funnel readers to betting sites.",
+      "patterns": ["www.", "http://", "https://", ".cc", ".vip"],
+      "regex_patterns": ["https?://[a-z0-9.-]+\\.[a-z]{2,}", "(?:www\\.)?[a-z0-9]{2,12}\\.(?:cc|vip|net|top)\\b"]
+    },
+    {
+      "id": "MO-001",
+      "category": "misleading-official-claim",
+      "severity": "high",
+      "weight": 5,
+      "title": "Impersonation of official or regulatory bodies",
+      "description": "Use of official notices, platform endorsements, or authority names to lend false credibility.",
+      "patterns": ["官方公告", "官方版", "处罚通报", "抖音官方", "抖音处罚通报", "抖音功能说明", "抖音运营提示", "抖音专题", "官网", "正规快3", "信誉平台", "金牌导师", "全网最有实力", "全网最高赔率", "认证", "授权"],
+      "regex_patterns": []
+    }
+  ]
+}

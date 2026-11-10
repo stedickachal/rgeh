@@ -134,3 +134,72 @@ export function loadReviewDecisions(root, { rules = loadComplianceRules() } = {}
   }
   return parsed;
 }
+
+/** Check whether a decision is valid for the current content revision. */
+export function isDecisionCurrent(decision, contentHash, rules = loadComplianceRules()) {
+  if (!decision || typeof decision !== 'object') return false;
+  if (!['approved', 'removed'].includes(decision.decision)) return false;
+  if (rules.release_gate.invalidate_approval_on_hash_change && decision.content_hash !== contentHash) {
+    return false;
+  }
+  return true;
+}
+
+/** Enforce the release gate over planned entries and return a structured result. */
+export function evaluateReleaseGate(entries, {
+  root = resolve(__dirname, '..', '..', '..'),
+  rules = loadComplianceRules(),
+  decisions = null,
+} = {}) {
+  const decisionMap = decisions ?? loadReviewDecisions(root, { rules });
+  const items = buildReviewQueue(entries, { rules });
+  const blockers = [];
+  const approved = [];
+  const removed = [];
+
+  for (const item of items) {
+    const decision = decisionMap[item.canonical_url];
+    const current = isDecisionCurrent(decision, item.content_hash, rules);
+    const effective = current ? decision.decision : 'pending';
+    const decisionState = { ...item, decision: effective };
+    if (effective === 'approved') approved.push(decisionState);
+    else if (effective === 'removed') removed.push(decisionState);
+    else blockers.push({
+      ...decisionState,
+      reason: decision && !current ? 'stale_decision' : 'pending_decision',
+    });
+  }
+
+  // Also block any entry whose frontmatter status is explicitly restricted.
+  for (const entry of entries) {
+    const canonicalUrl = entry.meta?.canonical_url ?? entry.canonical_url ?? '';
+    const status = entry.meta?.status ?? entry.status;
+    if (!rules.release_gate.block_on_frontmatter_status.includes(status)) continue;
+    if (blockers.some((b) => b.canonical_url === canonicalUrl)) continue;
+    if (approved.some((a) => a.canonical_url === canonicalUrl)) continue;
+    if (removed.some((r) => r.canonical_url === canonicalUrl)) continue;
+    blockers.push({
+      canonical_url: canonicalUrl,
+      title: entry.meta?.title ?? entry.title ?? '',
+      status,
+      decision: 'pending',
+      reason: 'restricted_status',
+    });
+  }
+
+  return {
+    ok: blockers.length === 0,
+    flaggedCount: items.length,
+    pendingCount: blockers.length,
+    approvedCount: approved.length,
+    removedCount: removed.length,
+    blockers,
+    queue: items.map((item) => {
+      const decision = decisionMap[item.canonical_url];
+      return {
+        ...item,
+        decision: isDecisionCurrent(decision, item.content_hash, rules) ? decision.decision : 'pending',
+      };
+    }),
+  };
+}

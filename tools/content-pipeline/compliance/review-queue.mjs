@@ -59,3 +59,30 @@ export function applyCompliance(entries, { rules = loadComplianceRules() } = {})
     };
   });
 }
+
+/** Build structured queue rows for flagged entries, sorted by severity and score. */
+export function buildReviewQueue(entries, { rules = loadComplianceRules() } = {}) {
+  const severityRank = { critical: 0, high: 1, medium: 2, low: 3 };
+  return entries
+    .filter((entry) => entry.compliance?.flagged || entry.status === 'review' || entry.status === 'quarantined')
+    .map((entry) => ({
+      canonical_url: entry.meta?.canonical_url ?? entry.canonical_url ?? '',
+      title: entry.meta?.title ?? entry.title ?? '',
+      filename: entry.filename ?? '',
+      source: entry.meta?.source ?? '',
+      status: entry.meta?.status ?? entry.status,
+      risk_level: entry.compliance?.risk_level ?? entry.meta?.risk_level ?? 'high',
+      score: entry.compliance?.score ?? 0,
+      severity: entry.compliance?.severity ?? 'high',
+      categories: entry.compliance?.categories ?? [],
+      matched_rules: entry.compliance?.matched_rules ?? [],
+      content_hash: entry.compliance?.content_hash ?? '',
+      decision: entry.decision ?? 'pending',
+    }))
+    .sort((a, b) => {
+      const rank = (severityRank[a.severity] ?? 9) - (severityRank[b.severity] ?? 9);
+      if (rank !== 0) return rank;
+      if (b.score !== a.score) return b.score - a.score;
+      return a.canonical_url.localeCompare(b.canonical_url, rules.output?.locale ?? 'zh-Hans-CN');
+    });
+}

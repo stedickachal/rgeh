@@ -203,3 +203,21 @@ export function evaluateReleaseGate(entries, {
     }),
   };
 }
+
+/** Render a concise gate report for CLI output. */
+export function renderGateReport(result, root = process.cwd()) {
+  if (result.ok) {
+    return `Release gate passed (${result.flaggedCount} flagged item(s), all approved or removed).\n`;
+  }
+  const lines = [
+    `Release gate blocked: ${result.pendingCount} item(s) require editorial decision.`,
+    `Approved: ${result.approvedCount}, Removed: ${result.removedCount}.`,
+    '',
+    'Pending items:',
+  ];
+  for (const blocker of result.blockers) {
+    lines.push(`- [${blocker.reason}] ${relative(root, resolve(root, blocker.canonical_url))} (${blocker.severity}, score ${blocker.score}, ${blocker.matched_rules.join(', ')})`);
+  }
+  lines.push('', 'Review decisions: ' + 'content/review-decisions.json', 'Review queue: ' + 'content/review-queue.md');
+  return lines.join('\n') + '\n';
+}

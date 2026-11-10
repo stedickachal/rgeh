@@ -97,3 +97,25 @@ export function validateComplianceRules(config) {
   }
   return config;
 }
+
+/** Load and validate compliance rules from disk (memoized by absolute path). */
+export function loadComplianceRules(configPath = DEFAULT_COMPLIANCE_RULES_PATH, { cache = true } = {}) {
+  const absPath = resolve(configPath);
+  if (cache && rulesCache.has(absPath)) return rulesCache.get(absPath);
+  let raw;
+  try {
+    raw = readFileSync(absPath, 'utf8');
+  } catch (err) {
+    throw new Error(`Cannot read compliance rules ${absPath}: ${err.message}`);
+  }
+  let parsed;
+  try {
+    parsed = JSON.parse(raw);
+  } catch (err) {
+    throw new Error(`Invalid JSON in compliance rules ${absPath}: ${err.message}`);
+  }
+  validateComplianceRules(parsed);
+  const config = Object.freeze({ ...parsed, configPath: absPath });
+  if (cache) rulesCache.set(absPath, config);
+  return config;
+}

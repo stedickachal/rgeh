@@ -23,3 +23,77 @@ const REQUIRED_CATEGORIES = [
 ];
 
 /** Validate a compliance rules object and return it unchanged. */
+export function validateComplianceRules(config) {
+  if (!config || typeof config !== 'object' || Array.isArray(config)) {
+    throw new Error('Compliance rules must be a JSON object');
+  }
+  if (!Number.isInteger(config.version) || config.version < 1) {
+    throw new Error('Compliance rules is missing a valid version');
+  }
+  const { scoring, review_policy: reviewPolicy, release_gate: releaseGate, rules } = config;
+  if (!scoring || typeof scoring !== 'object') {
+    throw new Error('Compliance rules is missing scoring');
+  }
+  if (!Number.isInteger(scoring.high_min_score) || !Number.isInteger(scoring.medium_min_score)
+      || scoring.high_min_score <= scoring.medium_min_score) {
+    throw new Error('Invalid scoring thresholds in compliance rules');
+  }
+  if (!Array.isArray(scoring.categories) || scoring.categories.length === 0) {
+    throw new Error('Invalid scoring.categories in compliance rules');
+  }
+  if (!reviewPolicy || typeof reviewPolicy !== 'object'
+      || typeof reviewPolicy.review_status !== 'string'
+      || !Number.isInteger(reviewPolicy.min_score_for_review)) {
+    throw new Error('Invalid review_policy in compliance rules');
+  }
+  if (!releaseGate || typeof releaseGate !== 'object'
+      || !Array.isArray(releaseGate.block_on_frontmatter_status)
+      || typeof releaseGate.review_queue_filename !== 'string') {
+    throw new Error('Invalid release_gate in compliance rules');
+  }
+  if (!Array.isArray(rules) || rules.length === 0) {
+    throw new Error('Compliance rules must define at least one rule');
+  }
+  const ids = new Set();
+  for (const rule of rules) {
+    if (!rule || typeof rule.id !== 'string' || !rule.id) {
+      throw new Error('Every compliance rule requires a non-empty id');
+    }
+    if (ids.has(rule.id)) throw new Error(`Duplicate compliance rule id: ${rule.id}`);
+    ids.add(rule.id);
+    if (!scoring.categories.includes(rule.category)) {
+      throw new Error(`Rule ${rule.id} uses an undeclared category: ${rule.category}`);
+    }
+    if (!['critical', 'high', 'medium', 'low'].includes(rule.severity)) {
+      throw new Error(`Rule ${rule.id} has an invalid severity: ${rule.severity}`);
+    }
+    if (!Number.isInteger(rule.weight) || rule.weight < 1) {
+      throw new Error(`Rule ${rule.id} has an invalid weight`);
+    }
+    if (!Array.isArray(rule.patterns) && !Array.isArray(rule.regex_patterns)) {
+      throw new Error(`Rule ${rule.id} must define patterns or regex_patterns`);
+    }
+    for (const pattern of rule.patterns ?? []) {
+      if (typeof pattern !== 'string' || !pattern) {
+        throw new Error(`Rule ${rule.id} contains an invalid literal pattern`);
+      }
+    }
+    for (const pattern of rule.regex_patterns ?? []) {
+      if (typeof pattern !== 'string' || !pattern) {
+        throw new Error(`Rule ${rule.id} contains an invalid regex pattern`);
+      }
+      try {
+        new RegExp(pattern, 'gi');
+      } catch (err) {
+        throw new Error(`Rule ${rule.id} has an invalid regex "${pattern}": ${err.message}`);
+      }
+    }
+  }
+  for (const category of REQUIRED_CATEGORIES) {
+    if (!scoring.categories.includes(category)
+        || !rules.some((rule) => rule.category === category)) {
+      throw new Error(`Missing compliance rule coverage for category: ${category}`);
+    }
+  }
+  return config;
+}

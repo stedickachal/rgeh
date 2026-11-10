@@ -86,3 +86,51 @@ export function buildReviewQueue(entries, { rules = loadComplianceRules() } = {}
       return a.canonical_url.localeCompare(b.canonical_url, rules.output?.locale ?? 'zh-Hans-CN');
     });
 }
+
+/** Render the human-readable review queue Markdown document. */
+export function renderReviewQueue(items, { rules = loadComplianceRules(), generatedAt = '2026-11-23' } = {}) {
+  const lines = [
+    '# Editorial Review Queue',
+    '',
+    `Generated: ${generatedAt}`,
+    '',
+    `Flagged items pending editorial decision: ${items.filter((i) => i.decision === 'pending').length} / ${items.length}`,
+    '',
+    'Items flagged by `config/compliance-rules.json` must receive an explicit `approved` or `removed`',
+    'decision in `content/review-decisions.json` before a release build can succeed.',
+    '',
+    '| Status | Decision | Severity | Score | Risk | Categories | Rules | Content path | Title |',
+    '| --- | --- | --- | --- | --- | --- | --- | --- | --- |',
+  ];
+  for (const item of items) {
+    lines.push(`| ${escapeCell(item.status)} | ${escapeCell(item.decision)} | ${escapeCell(item.severity)} | ${item.score} | ${escapeCell(item.risk_level)} | ${escapeCell(item.categories.join(', '))} | ${escapeCell(item.matched_rules.join(', '))} | \`${escapeCell(item.canonical_url)}\` | ${escapeCell(item.title)} |`);
+  }
+  lines.push('');
+  return lines.join('\n');
+}
+
+/** Write the review queue file to disk. */
+export function writeReviewQueue(root, items, options = {}) {
+  const rules = options.rules ?? loadComplianceRules();
+  const relPath = rules.release_gate.review_queue_filename;
+  const absPath = join(resolve(root), relPath);
+  mkdirSync(dirname(absPath), { recursive: true });
+  writeFileSync(absPath, renderReviewQueue(items, { rules, ...options }), 'utf8');
+  return absPath;
+}
+
+/** Load review decisions; returns an empty map when no decision file exists. */
+export function loadReviewDecisions(root, { rules = loadComplianceRules() } = {}) {
+  const absPath = join(resolve(root), rules.release_gate.decisions_filename);
+  if (!existsSync(absPath)) return {};
+  let parsed;
+  try {
+    parsed = JSON.parse(readFileSync(absPath, 'utf8'));
+  } catch (err) {
+    throw new Error(`Invalid review decisions file ${absPath}: ${err.message}`);
+  }
+  if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+    throw new Error(`Review decisions file must be a JSON object: ${absPath}`);
+  }
+  return parsed;
+}

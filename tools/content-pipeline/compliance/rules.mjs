@@ -119,3 +119,29 @@ export function loadComplianceRules(configPath = DEFAULT_COMPLIANCE_RULES_PATH, 
   if (cache) rulesCache.set(absPath, config);
   return config;
 }
+
+/** Clear the memoized compliance rules cache. */
+export function clearComplianceRulesCache() {
+  rulesCache.clear();
+}
+
+/** Normalize text before matching so visually obfuscated spam is still detected. */
+export function normalizeText(input) {
+  let text = String(input ?? '');
+  if (text.length === 0) return '';
+  if (configNormalization.unicode_nfkc) text = text.normalize('NFKC');
+  if (configNormalization.strip_combining_marks) {
+    text = text.replace(/[\u0300-\u036f\u20d0-\u20ff\ufe20-\ufe2f]/g, '');
+  }
+  if (configNormalization.strip_zero_width) {
+    text = text.replace(/[\u200b-\u200f\u202a-\u202e\u2060-\u206f\ufeff]/g, '');
+  }
+  if (configNormalization.strip_control_chars) {
+    // eslint-disable-next-line no-control-regex
+    text = text.replace(/[\u0000-\u001f\u007f]/g, ' ');
+  }
+  if (configNormalization.collapse_whitespace) {
+    text = text.replace(/\s+/g, ' ').trim();
+  }
+  return configNormalization.case_insensitive ? text.toLowerCase() : text;
+}

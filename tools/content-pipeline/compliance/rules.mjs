@@ -145,3 +145,33 @@ export function normalizeText(input) {
   }
   return configNormalization.case_insensitive ? text.toLowerCase() : text;
 }
+
+const configNormalization = {
+  unicode_nfkc: true,
+  strip_combining_marks: true,
+  strip_zero_width: true,
+  strip_control_chars: true,
+  collapse_whitespace: true,
+  case_insensitive: true,
+};
+
+/** Apply config normalization flags to the normalizer. */
+export function configureNormalization(normalization = {}) {
+  Object.assign(configNormalization, normalization);
+  return { ...configNormalization };
+}
+
+/** Compile a single rule's literal and regex patterns for fast reuse. */
+export function compileRule(rule) {
+  const literals = (rule.patterns ?? []).map((p) => normalizeText(p)).filter(Boolean);
+  const regexes = (rule.regex_patterns ?? []).map((p) => new RegExp(p, 'gi'));
+  return { ...rule, literals, regexes };
+}
+
+/** Persist a validated compliance rules object to disk. */
+export function writeComplianceRules(config, configPath = DEFAULT_COMPLIANCE_RULES_PATH) {
+  validateComplianceRules(config);
+  const absPath = resolve(configPath);
+  writeFileSync(absPath, JSON.stringify(config, null, 2) + '\n', 'utf8');
+  return absPath;
+}

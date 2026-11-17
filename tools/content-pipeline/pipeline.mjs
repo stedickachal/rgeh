@@ -49,6 +49,16 @@ import {
   renderIndexMarkdown,
   renderVerificationReport,
 } from './renderer/renderer.mjs';
+import {
+  loadComplianceRules,
+  applyCompliance,
+  buildReviewQueue,
+  renderReviewQueue,
+  writeReviewQueue,
+  loadReviewDecisions,
+  evaluateReleaseGate,
+  renderGateReport,
+} from './compliance/index.mjs';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const DEFAULT_ROOT = resolve(__dirname, '..', '..');

@@ -103,7 +103,11 @@ export {
 };
 
 /** Plan the full pipeline without touching the filesystem. */
-export function planPipeline(root = DEFAULT_ROOT, config = loadTaxonomy()) {
+export function planPipeline(root = DEFAULT_ROOT, {
+  config = loadTaxonomy(),
+  complianceRules = loadComplianceRules(),
+  compliance = true,
+} = {}) {
   const rootDir = resolve(root);
   if (!existsSync(rootDir)) throw new Error(`Root directory does not exist: ${rootDir}`);
   const entries = readdirSync(rootDir, { withFileTypes: true })

@@ -92,6 +92,14 @@ export {
   summarizeIndex,
   renderIndexMarkdown,
   renderVerificationReport,
+  loadComplianceRules,
+  applyCompliance,
+  buildReviewQueue,
+  renderReviewQueue,
+  writeReviewQueue,
+  loadReviewDecisions,
+  evaluateReleaseGate,
+  renderGateReport,
 };
 
 /** Plan the full pipeline without touching the filesystem. */

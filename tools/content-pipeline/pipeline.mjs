@@ -130,7 +130,8 @@ export function planPipeline(root = DEFAULT_ROOT, {
       content: buildFrontmatter(meta, config) + body,
     });
   }
-  const { index, migrationMap } = buildIndex(planned, config);
+  const classified = compliance ? applyCompliance(planned, { rules: complianceRules }) : planned;
+  const { index, migrationMap } = buildIndex(classified, config);
   const report = renderIndexMarkdown(index, config);
   return { entries, planned, index, migrationMap, report, config };
 }

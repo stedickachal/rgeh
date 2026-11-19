@@ -157,8 +157,19 @@ export function removeRootSources(root, entries) {
 }
 
 /** Run the pipeline (or preview it when dryRun is true). */
-export function runPipeline(root = DEFAULT_ROOT, { dryRun = false, config = loadTaxonomy() } = {}) {
-  const plan = planPipeline(root, config);
+export function runPipeline(root = DEFAULT_ROOT, {
+  dryRun = false,
+  config = loadTaxonomy(),
+  complianceRules = loadComplianceRules(),
+  compliance = true,
+  releaseGate = true,
+  decisions = null,
+} = {}) {
+  const plan = planPipeline(root, { config, complianceRules, compliance });
+  const gate = releaseGate
+    ? evaluateReleaseGate(plan.planned, { root, rules: complianceRules, decisions })
+    : { ok: true, flaggedCount: 0, pendingCount: 0, approvedCount: 0, removedCount: 0, blockers: [], queue: [] };
+  plan.gate = gate;
   if (!dryRun) {
     const rootDir = resolve(root);
     for (const { absPath, content } of plan.planned) {

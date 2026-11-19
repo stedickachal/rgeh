@@ -197,6 +197,8 @@ export function parseArgs(argv = process.argv.slice(2)) {
     rules: DEFAULT_COMPLIANCE_RULES_PATH,
     dryRun: false,
     verify: false,
+    gate: false,
+    noCompliance: false,
     report: null,
     help: false,
   };

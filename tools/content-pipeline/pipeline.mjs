@@ -133,7 +133,18 @@ export function planPipeline(root = DEFAULT_ROOT, {
   const classified = compliance ? applyCompliance(planned, { rules: complianceRules }) : planned;
   const { index, migrationMap } = buildIndex(classified, config);
   const report = renderIndexMarkdown(index, config);
-  return { entries, planned, index, migrationMap, report, config };
+  const reviewQueue = buildReviewQueue(classified, { rules: complianceRules });
+  return {
+    entries,
+    planned: classified,
+    index,
+    migrationMap,
+    report,
+    reviewQueue,
+    reviewQueueMarkdown: renderReviewQueue(reviewQueue, { rules: complianceRules }),
+    config,
+    complianceRules,
+  };
 }
 
 /** Remove migrated source files from the root directory after their copies are written. */

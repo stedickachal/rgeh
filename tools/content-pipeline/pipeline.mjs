@@ -194,6 +194,7 @@ export function parseArgs(argv = process.argv.slice(2)) {
   const opts = {
     root: DEFAULT_ROOT,
     config: DEFAULT_TAXONOMY_PATH,
+    rules: DEFAULT_COMPLIANCE_RULES_PATH,
     dryRun: false,
     verify: false,
     report: null,

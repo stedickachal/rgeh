@@ -226,6 +226,7 @@ export function main(argv = process.argv.slice(2)) {
     return;
   }
   const config = loadTaxonomy(opts.config, { cache: false });
+  const complianceRules = loadComplianceRules(opts.rules, { cache: false });
   if (!existsSync(opts.root)) throw new Error(`Root directory does not exist: ${opts.root}`);
   if (opts.verify) {
     const result = verifyIndex(opts.root, config);

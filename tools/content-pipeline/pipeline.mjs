@@ -222,7 +222,7 @@ export function parseArgs(argv = process.argv.slice(2)) {
 export function main(argv = process.argv.slice(2)) {
   const opts = parseArgs(argv);
   if (opts.help) {
-    console.log('Usage: node tools/content-pipeline/pipeline.mjs [--root <dir>] [--config <file>] [--dry-run|--verify] [--report <file>]');
+    console.log('Usage: node tools/content-pipeline/pipeline.mjs [--root <dir>] [--config <file>] [--rules <file>] [--dry-run|--verify|--gate] [--no-compliance] [--report <file>]');
     return;
   }
   const config = loadTaxonomy(opts.config, { cache: false });

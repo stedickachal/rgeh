@@ -183,6 +183,7 @@ export function runPipeline(root = DEFAULT_ROOT, {
     const reportPath = join(rootDir, config.output.report_filename);
     mkdirSync(dirname(reportPath), { recursive: true });
     writeFileSync(reportPath, plan.report, 'utf8');
+    writeReviewQueue(rootDir, gate.queue, { rules: complianceRules });
     removeRootSources(rootDir, plan.entries);
   }
   return plan;

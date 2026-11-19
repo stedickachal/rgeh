@@ -207,7 +207,9 @@ export function parseArgs(argv = process.argv.slice(2)) {
     if (arg === '--help' || arg === '-h') opts.help = true;
     else if (arg === '--dry-run' || arg === '--check') opts.dryRun = true;
     else if (arg === '--verify') opts.verify = true;
-    else if (arg === '--root' || arg === '--config' || arg === '--report') {
+    else if (arg === '--gate') opts.gate = true;
+    else if (arg === '--no-compliance') opts.noCompliance = true;
+    else if (arg === '--root' || arg === '--config' || arg === '--rules' || arg === '--report') {
       const value = argv[++i];
       if (!value || value.startsWith('--')) throw new Error(`Missing value for ${arg}`);
       opts[arg.slice(2)] = resolve(value);

@@ -171,6 +171,9 @@ export function runPipeline(root = DEFAULT_ROOT, {
     : { ok: true, flaggedCount: 0, pendingCount: 0, approvedCount: 0, removedCount: 0, blockers: [], queue: [] };
   plan.gate = gate;
   if (!dryRun) {
+    if (!gate.ok) {
+      throw new Error(`Release gate blocked: ${gate.pendingCount} item(s) require editorial decision`);
+    }
     const rootDir = resolve(root);
     for (const { absPath, content } of plan.planned) {
       mkdirSync(dirname(absPath), { recursive: true });

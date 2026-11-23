@@ -50,6 +50,7 @@ import {
   renderVerificationReport,
 } from './renderer/renderer.mjs';
 import {
+  DEFAULT_COMPLIANCE_RULES_PATH,
   loadComplianceRules,
   applyCompliance,
   buildReviewQueue,

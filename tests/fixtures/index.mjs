@@ -8,3 +8,18 @@
 import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+
+const __dirname = dirname(fileURLToPath(import.meta.url));
+export const FIXTURES_DIR = join(__dirname, 'articles');
+
+export const FIXTURE_FILES = Object.freeze({
+  valid: 'valid-article.md',
+  malformed: 'malformed-frontmatter.md',
+  duplicate: 'duplicate-keys.md',
+  highRisk: 'high-risk-obfuscated.md',
+  clean: 'clean-article.md',
+  brokenLink: 'broken-internal-link.md',
+  undated: 'undated-timestamp-recovery.md',
+  duplicateSlugA: 'duplicate-slug-a.md',
+  duplicateSlugB: 'duplicate-slug-b.md',
+});

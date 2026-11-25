@@ -23,3 +23,9 @@ export const FIXTURE_FILES = Object.freeze({
   duplicateSlugA: 'duplicate-slug-a.md',
   duplicateSlugB: 'duplicate-slug-b.md',
 });
+
+/** Read a fixture as UTF-8 text. */
+export function readFixture(name) {
+  const filename = FIXTURE_FILES[name] ?? name;
+  return readFileSync(join(FIXTURES_DIR, filename), 'utf8');
+}

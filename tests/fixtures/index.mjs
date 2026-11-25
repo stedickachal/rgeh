@@ -36,3 +36,15 @@ export function fixtureBytes(name) {
 }
 
 /** Build canonical valid frontmatter with selectable overrides. */
+export function validMeta(overrides = {}) {
+  return {
+    title: '知识一览：快3预测推荐',
+    year: 2026,
+    category: 'gambling-promotion',
+    source: '创新财经',
+    status: 'quarantined',
+    risk_level: 'high',
+    canonical_url: 'content/articles/2026/knowledge-preview-a1b2c3d4.md',
+    ...overrides,
+  };
+}

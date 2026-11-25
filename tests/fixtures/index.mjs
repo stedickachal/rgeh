@@ -29,3 +29,10 @@ export function readFixture(name) {
   const filename = FIXTURE_FILES[name] ?? name;
   return readFileSync(join(FIXTURES_DIR, filename), 'utf8');
 }
+
+/** Read a fixture as a Buffer (for byte-level boundary checks). */
+export function fixtureBytes(name) {
+  return readFileSync(join(FIXTURES_DIR, FIXTURE_FILES[name] ?? name));
+}
+
+/** Build canonical valid frontmatter with selectable overrides. */
